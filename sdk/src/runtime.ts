@@ -24,7 +24,7 @@ import type {
 /** "workspace" keeps one copy per workspace; "global" is shared by all of them. */
 export type StorageScope = "workspace" | "global";
 
-export const SDK_VERSION = "2.3.0";
+export const SDK_VERSION = "2.3.1";
 
 type Json = Record<string, unknown>;
 type Disposer = () => void;
@@ -409,6 +409,26 @@ export class Plugin {
       commandHandlers.delete(select);
       void call("editor.unregisterSuggester", { id: options.id }).catch(() => undefined);
     });
+  }
+
+  /**
+   * Adds your rows to the built-in `@` mention menu (pages, dates), under a
+   * heading with your plugin's name (or each item's `group`). Return
+   * `{ pageId }` items to insert page mention chips, `{ link }` for links, or
+   * handle the pick yourself with `onSelect`. Same rules as registerSuggester.
+   *
+   * ```ts
+   * this.registerMentions({ id: "people" }, async ({ query }) =>
+   *   people.filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
+   *     .map((p) => ({ title: p.name, subtitle: p.team, icon: "🧑", insert: `@${p.name}` })));
+   * ```
+   */
+  registerMentions(
+    options: { id: string; minChars?: number; maxItems?: number },
+    getItems: (context: SuggestContext) => SuggestItem[] | Promise<SuggestItem[]>,
+    onSelect?: (item: SuggestItem, context: SuggestContext) => unknown,
+  ): void {
+    this.registerSuggester({ ...options, trigger: "@" }, getItems, onSelect);
   }
 
   /**

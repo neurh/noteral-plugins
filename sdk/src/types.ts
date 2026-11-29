@@ -656,6 +656,45 @@ export interface StatusBarLayoutInfo {
   widgets: StatusWidgetInfo[];
 }
 
+export interface RailItemInfo {
+  /** Use this key with rail.setItemLayout / rail.configure (built-ins: "builtin:<id>"). */
+  key: string;
+  id: string;
+  title: string;
+  /** Lucide icon name for built-ins; the emoji or icon name given for contributed buttons. */
+  icon: string;
+  /** Where it shows now (after the layout). */
+  group: "top" | "bottom";
+  order: number;
+  /** Position among the visible buttons of its group (0-based); -1 when hidden or not showing yet. */
+  index: number;
+  hidden: boolean;
+  builtin: boolean;
+  /** false for Settings, which always shows. */
+  hideable: boolean;
+  owner?: ContributionOwnerInfo;
+  /** What a click does on a contributed button. */
+  command?: string;
+  tab?: string;
+  popup?: boolean;
+  badge?: string;
+  tooltip?: string;
+  active?: boolean;
+}
+
+export interface RailItemLayoutInfo {
+  hidden?: boolean;
+  group?: "top" | "bottom";
+  order?: number;
+}
+
+export interface RailLayoutInfo {
+  /** The saved per-item overrides (the user's own merged over layers'). */
+  items: Record<string, RailItemLayoutInfo>;
+  /** Every item with its effective placement, top group first, then bottom, then hidden. */
+  buttons: RailItemInfo[];
+}
+
 export interface BlockTypeInfo {
   type: string;
   title: string;
@@ -764,7 +803,7 @@ export interface PluginTestResult {
   error?: string;
   logs: { level: string; message: string }[];
   commands: string[];
-  contributions: { sidebarTabs: string[]; statusWidgets: string[]; blockTypes: string[]; nodeTypes: string[]; menuItems: string[]; settings: string[]; overlays: string[]; propertyTypes: string[]; panels: string[]; statusItems: string[] };
+  contributions: { sidebarTabs: string[]; statusWidgets: string[]; railItems: string[]; blockTypes: string[]; nodeTypes: string[]; menuItems: string[]; settings: string[]; overlays: string[]; propertyTypes: string[]; panels: string[]; statusItems: string[] };
   /** App API methods the code called. */
   calls: string[];
   /** Write calls that were skipped during the test. */
@@ -828,6 +867,10 @@ export interface SuggestItem {
   insert?: string;
   /** Turn the inserted text into a link: an https URL or noteral://page/<pageId>. */
   link?: string;
+  /** Insert a page mention chip for this page instead of text (it follows renames, like a picked page in the @ menu). */
+  pageId?: string;
+  /** An emoji shown before the title. */
+  icon?: string;
   /** Any JSON you want back in onSelect. */
   data?: unknown;
 }

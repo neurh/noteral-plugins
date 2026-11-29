@@ -1,6 +1,6 @@
 # Writing Noteral plugins
 
-Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.0**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
+Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.1**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
 
 - **[Manifest](manifest.md)**: every `manifest.json` field
 - **[Extending the interface](ui.md)**: sidebar tabs, status-bar widgets, custom blocks, custom page types, Home, appearance layers, testing
@@ -108,6 +108,7 @@ Extend `Plugin`, do your setup in `onload()`, and end the file with `register(Yo
 | `storage.get/set/delete/list/clear/usage` | Private key/value storage for larger data: any JSON up to 8 MB per key, 64 MB per plugin, per workspace or global. See [Storage](#storage). | – |
 | `readFile(path, encoding?)` | Reads a file you shipped in the bundle (`"text"` or `"base64"`). | – |
 | `registerSuggester({ id, trigger }, getItems, onSelect?)` | An inline menu when the user types `trigger` (`@`, `#`, `[`…) in a page. See [Suggesters](#suggesters). | `editor.read` |
+| `registerMentions({ id }, getItems, onSelect?)` | Your rows in the built-in `@` mention menu (pages, dates). See [The @ mention menu](#the--mention-menu). | `editor.read` |
 | `exposeApi({ name: handler })` / `callPlugin(id, method, args)` | Let other plugins call you, or call them. See [Plugins working together](#plugins-working-together). | – |
 
 Status items and panels you want to show must also be declared under `contributes` in the manifest, so the user sees them in the review screen. Commands can be static (`contributes.commands`) or dynamic (`addCommand`). If both use the same id, `addCommand` supplies the handler.
@@ -208,13 +209,28 @@ Files in your bundle (templates, dictionaries, wasm, fonts) are readable with `t
 A suggester adds a menu at the cursor when the user types its trigger character, the way `@` mentions or `[[` links work:
 
 ```ts
-this.registerSuggester({ id: "people", trigger: "@", minChars: 1 }, async ({ query }) =>
-  people
-    .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
-    .map((p) => ({ title: p.name, subtitle: p.team, insert: `@${p.name}`, link: `https://people.example/${p.id}` })));
+this.registerSuggester({ id: "tickets", trigger: "#", minChars: 1 }, async ({ query }) =>
+  tickets
+    .filter((t) => t.title.toLowerCase().includes(query.toLowerCase()))
+    .map((t) => ({ title: t.title, subtitle: t.key, insert: t.key, link: `https://tracker.example/${t.key}` })));
 ```
 
-The trigger and the typed query are replaced with `insert` (or the title), as a link when `link` is an `https://`, `mailto:` or `noteral://page/<id>` URL. To do something else (insert blocks, open a dialog), pass a third argument, `onSelect(item, context)`; the host then inserts nothing. `getItems` must answer within 3 s. `/` (the slash menu) and `:` (the emoji picker) are taken; add slash-menu items with `addCommand`. Up to 8 suggesters per plugin.
+The trigger and the typed query are replaced with `insert` (or the title), as a link when `link` is an `https://`, `mailto:` or `noteral://page/<id>` URL; set `pageId` instead to insert a page mention chip, and `icon` (an emoji) to show one before the title. To do something else (insert blocks, open a dialog), pass a third argument, `onSelect(item, context)`; the host then inserts nothing. `getItems` must answer within 3 s. `/` (the slash menu) and `:` (the emoji picker) are taken; add slash-menu items with `addCommand`. Up to 8 suggesters per plugin.
+
+### The @ mention menu
+
+Typing `@` in a page opens Noteral's mention menu: pages (recent first, then by title), "New page …" to create and link one, and dates ("today", "fri", "in 3 days", "2026-12-01"). A suggester with trigger `@` does not open a second menu — its items join this one under your plugin's name (or each item's `group`). `registerMentions` is the shorthand:
+
+```ts
+this.registerMentions({ id: "people" }, async ({ query }) =>
+  people
+    .filter((p) => p.name.toLowerCase().includes(query.toLowerCase()))
+    .map((p) => ({ title: p.name, subtitle: p.team, icon: "🧑", insert: `@${p.name}` })));
+
+// Mention a page: the chip follows renames.
+this.registerMentions({ id: "pinned" }, async () =>
+  pinned.map((page) => ({ title: page.title, pageId: page.id, group: "Pinned" })));
+```
 
 ## Plugins working together
 
@@ -259,6 +275,29 @@ setInterval(() => this.app.statusBar.updateWidget({ id: "pomodoro", text: clock(
 ```
 
 Views can open popovers anywhere: `noteral.popover({ html, name, toggle: true, placement: "bottom-start", bare: true }, "self")` anchors one to the calling view; other anchors are an element or rect in the view, `"pointer"`, `"selection"`, `"status:<widgetId>"` or `"block:<blockId>"`. A `name` makes the popover a singleton (`toggle` closes it on a second call), `persistent` keeps it open on outside clicks, `ui.updatePopover` changes it in place and `ui.closePopups({ name })` closes it. Popovers opened from inside a popover stay open together, like submenus.
+
+## Rail buttons
+
+The left rail holds the page tree, Browser and Graph view buttons up top and Plugins, Settings and Workspaces at the foot. With `ui.rail` a plugin adds its own buttons (at most 6) and can move or hide any button, built-in or added:
+
+```ts
+await this.app.rail.setItem({
+  id: "inbox",
+  title: "Inbox",         // tooltip and the name in Customize rail
+  icon: "inbox",          // emoji or icon name (ICON_NAMES)
+  group: "top",           // top | bottom
+  order: 50,              // built-ins use 10, 20, 30; lower comes first
+  tab: "inbox",           // click shows this sidebar tab (or: command, or popup: { html, width, … })
+  badge: 3,
+  tone: "accent",
+});
+await this.app.rail.updateItem({ id: "inbox", badge: null });          // live changes; null removes a field
+await this.app.rail.setItemLayout({ key: "builtin:graph", index: 0 }); // first in its group
+await this.app.rail.configure({ items: { "builtin:browser": { hidden: true } } });
+await this.app.rail.configure({ reset: true });                         // drop your layout changes
+```
+
+Plugin commands run from a rail button get `{ source: "rail", item, anchor }`. Layout changes from a plugin apply while it runs and sit under the user's own layout, which users edit by right-clicking the rail or in Settings → Appearance → Rail. Settings (`builtin:settings`) can't be hidden. `rail.list` and `rail.getLayout` need no permission.
 
 ## Floating overlays
 
@@ -324,7 +363,7 @@ this.registerPropertyType({
 
 Ask for the smallest set that works. The install screen lists each permission with its risk level, and an update that adds permissions asks again. The full vocabulary is in the [API reference](../sdk/api-reference.md#permissions); the common ones:
 
-- **Low**: `editor.read`, `navigation`, `layout`, `menus`, `ui.status`, `ui.notify`, `ui.panel`, `ui.modal`, `settings.read`, `settings.write`, `assets.read`, `assets.write`, `workspaces.read`
+- **Low**: `editor.read`, `navigation`, `layout`, `menus`, `ui.status`, `ui.rail`, `ui.notify`, `ui.panel`, `ui.modal`, `settings.read`, `settings.write`, `assets.read`, `assets.write`, `workspaces.read`
 - **Medium**: `editor.write`, `pages.read`, `databases.read`, `search.read`, `ui.styles`, `ui.overlay`, `appearance`, `preferences`, `clipboard`
 - **High**: `pages.write`, `databases.write`, `workspaces.write`, `commands.execute`, `network` (any HTTP request through the app, which can send data off the device), `network.local` (`network` plus localhost and the local network, e.g. Ollama on `http://127.0.0.1:11434`)
 

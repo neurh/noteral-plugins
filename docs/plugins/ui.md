@@ -6,6 +6,7 @@ SDK 2 lets a plugin add real interface rather than only Markdown panels: right-s
 | --- | --- | --- |
 | Right-sidebar tab | `sidebar.setTab`, `removeTab`, `openTab`, `setLayout`, `moveTab`, `list` | `ui.panel` (layout calls: `layout`) |
 | Status-bar widget | `statusBar.setWidget`, `removeWidget`, `list` | `ui.status` |
+| Rail button | `rail.setItem`, `updateItem`, `removeItem`, `setItemLayout`, `configure`, `getLayout`, `list` | `ui.rail` (`list`/`getLayout`: none) |
 | Editor block | `blocks.registerType`, `unregisterType`, `listTypes`, `insert`, `setData` | `blocks` (`insert`/`setData`: `editor.write`) |
 | Page-tree item type | `nodes.registerType`, `unregisterType`, `listTypes`, `create`, `getData`, `setData` | `nodes` (`create`/`setData`: `pages.write`) |
 | Home | `home.listViews`, `createView`, `updateView`, `setBackground`, `addWidget`, `updateWidget`, … | `home` |
@@ -184,6 +185,23 @@ await this.app.statusBar.updateWidget({ id: "sync", progress: 0.6, text: "60%" }
 ```
 
 Set `command` on a text widget to run one of your commands when it's clicked. The command receives `{ source: "status", widget, anchor }`, so it can open a popover at `anchor`. See [Status bar widgets and popups](README.md#status-bar-widgets-and-popups) for every option, [Floating overlays](README.md#floating-overlays) and [Custom database property types](README.md#custom-database-property-types).
+
+## Rail buttons
+
+The rail is the narrow strip of buttons on the far left. Its built-in buttons have the keys `builtin:tree` (page tree), `builtin:browser`, `builtin:graph` (graph view), `builtin:plugins`, `builtin:settings` and `builtin:workspaces`, in a top and a bottom group. With `ui.rail` a plugin can add up to 6 buttons of its own and move or hide any button:
+
+```ts
+// a button that shows one of your sidebar tabs (pressed while it is open; a second click hides the sidebar):
+await this.app.rail.setItem({ id: "inbox", title: "Inbox", icon: "inbox", tab: "inbox", badge: 3, tone: "accent" });
+// or one that runs a command, or opens a popover beside it:
+await this.app.rail.setItem({ id: "timer", title: "Focus timer", icon: "timer", group: "bottom", order: 5, popup: { html: "<h3>Focus</h3>…", width: 260 } });
+await this.app.rail.updateItem({ id: "inbox", badge: null }); // merge a change; null removes a field
+// move or hide any button, built-in or added (index counts the visible buttons of the group):
+await this.app.rail.setItemLayout({ key: "builtin:graph", group: "top", index: 0 });
+await this.app.rail.configure({ items: { "builtin:browser": { hidden: true } } });
+```
+
+Plugin commands run from a rail button get `{ source: "rail", item, anchor }`. A plugin's layout changes live in its own layer and apply while it runs; the user's own layout always wins. Users right-click any rail button (Move up/down, Move to the other group, Hide, Customize rail…) or use Settings → Appearance → Rail, and Reset puts everything back. Settings can be moved but never hidden, so nobody can lock the user out. `rail.list` shows every button with its group, order, index and whether it is hidden.
 
 ## Home
 

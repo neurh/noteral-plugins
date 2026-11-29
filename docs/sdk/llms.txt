@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.0) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.1) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -59,7 +59,8 @@ Rules for agents writing plugins:
 - pages.append({pageId, markdown}) → void [pages.write] — Append Markdown to the end of a page.
 - pages.rename({pageId, title}) → void [pages.write] — Rename a page.
 - pages.setIcon({pageId, icon}) → void [pages.write] — Set a page's icon (an emoji, or "" to clear).
-- pages.setCover({pageId, cover}) → void [pages.write] — Set a page's cover: a CSS color/gradient, an image URL, or "" to clear.
+- pages.setCover({pageId, cover}) → { cover: string } [pages.write] — Set a page's cover: a color, gradient, image URL or built-in cover, or "" to clear. Returns the stored value.
+- pages.listCovers({kind?}) → { value: string; name: string; kind: "color" | "gradient" | "image"; tags: string[] }[] [pages.read] — List the built-in covers (colors, gradients, photos) with the value to pass to pages.setCover.
 - pages.getBackground({pageId?}) → PageBackgroundInfo | null [pages.read] — Read the page's background (the layer behind the whole page, not the cover), or null.
 - pages.setBackground({pageId?, background}) → PageBackgroundInfo | null [pages.write] — Set the background behind a whole page: a color, gradient, image or animated ASCII scene (null clears).
 - pages.move({pageId, parentId, beforeId?}) → void [pages.write] — Move a page under another parent, optionally before a sibling.
@@ -172,6 +173,13 @@ Rules for agents writing plugins:
 - statusBar.getLayout({}) → StatusBarLayoutInfo — The status bar layout in effect (separators, gap, height, per-item hidden/side/order/width) and every item with where it shows now.
 - statusBar.configure({separator?, gap?, height?, padding?, fontSize?, hidden?, items?, reset?, layer?}) → StatusBarLayoutInfo [ui.status] — Customize the whole status bar: hide/move/reorder/resize any item (built-in or custom), separators between items, gap, height, padding, text size, or hide the bar.
 - statusBar.setItem({key, hidden?, side?, order?, width?, align?, layer?}) → StatusBarLayoutInfo [ui.status] — Show, hide, move, reorder or resize one status bar item (built-in or custom).
+- rail.list({}) → RailItemInfo[] — List the rail buttons (built-in and added by plugins or layers) with where each shows now: group, order, position and whether it is hidden.
+- rail.setItem({id, title, icon, tooltip?, group?, order?, command?, popup?, tab?, badge?, tone?, active?, layer?}) → RailItemInfo [ui.rail] — Add or replace a button on the left rail: an icon with a tooltip and an optional badge; a click runs a command, opens a popover next to it or shows one of your sidebar tabs.
+- rail.updateItem({id, title?, icon?, tooltip?, group?, order?, command?, popup?, tab?, badge?, tone?, active?, layer?}) → unknown [ui.rail] — Change some fields of one of your rail buttons (badge, icon, title, active, action…) without resending it; null removes a field.
+- rail.removeItem({id, layer?}) → void [ui.rail] — Remove one of your rail buttons. Built-in buttons can't be removed; hide them with rail.setItemLayout.
+- rail.getLayout({}) → RailLayoutInfo — The rail layout in effect (per-button group/order/hidden overrides) and every button with where it shows now.
+- rail.configure({items?, reset?, layer?}) → RailLayoutInfo [ui.rail] — Customize the whole rail: move any button (built-in or added) between the top and bottom groups, reorder or hide it; reset: true restores the default rail.
+- rail.setItemLayout({key, group?, order?, index?, hidden?, layer?}) → RailLayoutInfo [ui.rail] — Show, hide or move one rail button (built-in or added): change its group, give it an order, or put it at an index among the visible buttons of its group.
 - menus.list({menu?}) → MenuItemInfo[] — List custom items in app menus (optionally one menu).
 - menus.addItem({id, menu, title, icon?, command, kinds?, nodeTypes?, blockTypes?, danger?, layer?}) → MenuItemInfo [menus] — Add or update an item in an app menu: the page "…" menu, tree item menu, block menu, sidebar tab menu or status bar menu.
 - menus.removeItem({id, layer?}) → void [menus] — Remove a custom menu item.
@@ -241,6 +249,7 @@ Rules for agents writing plugins:
 - navigation (low): Open pages, go back and forward, open Home.
 - search.read (medium): Run full-text searches across the workspace.
 - ui.status (low): Show text and widgets in the status bar.
+- ui.rail (low): Add buttons to the left rail, and move or hide its buttons.
 - ui.notify (low): Show toast notifications.
 - ui.panel (low): Add tabs to the right sidebar.
 - ui.modal (low): Ask you to confirm, type an answer or pick from a list.
