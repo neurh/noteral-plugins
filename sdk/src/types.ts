@@ -150,7 +150,7 @@ export interface AppState {
     focused: boolean;
     maximized: boolean;
     activeTab: string;
-    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom"; active: boolean }[];
+    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph"; active: boolean }[];
   }[];
   openTabs: number;
   leftSidebar: { open: boolean; tab: string };
@@ -342,7 +342,7 @@ export interface WorkspaceInfo {
 export interface TabInfo {
   id: string;
   title: string;
-  kind: "page" | "home" | "web";
+  kind: "page" | "home" | "web" | "graph";
   paneId: string;
   active: boolean;
 }
@@ -617,6 +617,8 @@ export interface SidebarInfo {
   open: boolean;
   width: number;
   groups: { tabs: string[]; active: string; size: number }[];
+  /** Tabs the user hid from the sidebar; sidebar.setTab shows one again. */
+  hidden: string[];
   tabs: SidebarTabInfo[];
 }
 

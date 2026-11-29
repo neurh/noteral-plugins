@@ -5089,6 +5089,7 @@
               "outline",
               "blocks",
               "backlinks",
+              "graph",
               "info",
               "assistant"
             ]

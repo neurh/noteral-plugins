@@ -1682,7 +1682,7 @@ export interface NoteralApp {
       /** Left sidebar tab. */
       leftTab?: "tree" | "favorites" | "recent" | "trash";
       /** Right sidebar tab. */
-      rightTab?: "outline" | "blocks" | "backlinks" | "info" | "assistant";
+      rightTab?: "outline" | "blocks" | "backlinks" | "graph" | "info" | "assistant";
     }): Promise<void>;
     /**
      * Open an app dialog (command palette, library, plugins, settings, workspaces) or close it.
