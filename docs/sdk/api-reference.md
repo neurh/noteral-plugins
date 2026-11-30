@@ -2113,7 +2113,7 @@ Show, hide, move, reorder or resize one status bar item (built-in or custom).
 
 List the rail buttons (built-in and added by plugins or layers) with where each shows now: group, order, position and whether it is hidden.
 
-Built-in keys: builtin:tree (page tree), builtin:browser, builtin:graph (graph view), builtin:plugins, builtin:settings, builtin:workspaces. Added buttons use their contribution key ("plugin:<plugin id>:<id>"). Order is top group first, then bottom, then hidden buttons.
+Built-in keys: builtin:tree (page tree), builtin:browser, builtin:graph (graph view), builtin:today (today's daily note), builtin:plugins, builtin:settings, builtin:workspaces. Added buttons use their contribution key ("plugin:<plugin id>:<id>"). Order is top group first, then bottom, then hidden buttons.
 
 **Permission:** none · **Returns:** `RailItemInfo[]` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
 
@@ -2202,7 +2202,7 @@ No parameters.
 
 Customize the whole rail: move any button (built-in or added) between the top and bottom groups, reorder or hide it; reset: true restores the default rail.
 
-Item keys come from rail.list (built-ins: builtin:tree, builtin:browser, builtin:graph, builtin:plugins, builtin:settings, builtin:workspaces; a short id like "graph" or your own button id also works). Settings (builtin:settings) can be moved but never hidden, so the user can always get back. Changes merge with the current layout; reset: true starts over. Plugins write their own layer (applies while they run, under the user's own layout); the assistant writes its chat layer, or the user's settings with layer: "base".
+Item keys come from rail.list (built-ins: builtin:tree, builtin:browser, builtin:graph, builtin:today, builtin:plugins, builtin:settings, builtin:workspaces; a short id like "graph" or your own button id also works). Settings (builtin:settings) can be moved but never hidden, so the user can always get back. Changes merge with the current layout; reset: true starts over. Plugins write their own layer (applies while they run, under the user's own layout); the assistant writes its chat layer, or the user's settings with layer: "base".
 
 **Permission:** `ui.rail` · **Returns:** `RailLayoutInfo` · **Callers:** plugins, assistant · **Assistant modes:** Creator
 

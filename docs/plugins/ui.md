@@ -188,7 +188,7 @@ Set `command` on a text widget to run one of your commands when it's clicked. Th
 
 ## Rail buttons
 
-The rail is the narrow strip of buttons on the far left. Its built-in buttons have the keys `builtin:tree` (page tree), `builtin:browser`, `builtin:graph` (graph view), `builtin:plugins`, `builtin:settings` and `builtin:workspaces`, in a top and a bottom group. With `ui.rail` a plugin can add up to 6 buttons of its own and move or hide any button:
+The rail is the narrow strip of buttons on the far left. Its built-in buttons have the keys `builtin:tree` (page tree), `builtin:browser`, `builtin:graph` (graph view), `builtin:today` (today's daily note), `builtin:plugins`, `builtin:settings` and `builtin:workspaces`, in a top and a bottom group. With `ui.rail` a plugin can add up to 6 buttons of its own and move or hide any button:
 
 ```ts
 // a button that shows one of your sidebar tabs (pressed while it is open; a second click hides the sidebar):
