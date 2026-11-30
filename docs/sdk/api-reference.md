@@ -336,7 +336,7 @@ Open the find bar (or find & replace) in the open page.
 
 Open a menu of your items when the user types a trigger character in a page (like @ mentions or [[ links).
 
-Use Plugin.registerSuggester(options, getItems, onSelect?) rather than calling this directly: it wires the handlers for you. The trigger is one character other than "/" (the slash menu) and ":" (the emoji picker) — the slash menu is shared; add slash items with addCommand category "Plugins"). Trigger "@" doesn't open a second menu: your items join the built-in mention menu (pages, dates) under your plugin's name or each item's group — Plugin.registerMentions(options, getItems, onSelect?) is the shorthand. Items with pageId insert a page mention chip. Up to 8 suggesters per plugin. getItems must answer within 3 seconds.
+Use Plugin.registerSuggester(options, getItems, onSelect?) rather than calling this directly: it wires the handlers for you. The trigger is one character other than "/" (the slash menu) and ":" (the emoji picker) — the slash menu is shared; add slash items with addCommand category "Plugins"). Trigger "@" doesn't open a second menu: your items join the built-in mention menu (pages, dates) under your plugin's name or each item's group — Plugin.registerMentions(options, getItems, onSelect?) is the shorthand. Trigger "#" joins the built-in tag menu (existing #tags) the same way. Items with pageId insert a page mention chip. Up to 8 suggesters per plugin. getItems must answer within 3 seconds.
 
 **Permission:** `editor.read` · **Returns:** `void` · **Callers:** plugins
 

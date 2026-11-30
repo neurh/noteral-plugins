@@ -232,6 +232,10 @@ this.registerMentions({ id: "pinned" }, async () =>
   pinned.map((page) => ({ title: page.title, pageId: page.id, group: "Pinned" })));
 ```
 
+### The # tag menu
+
+Typing `#` where a tag can start (not glued to a word, outside code and links) opens Noteral's tag menu with the workspace's existing #tags, most used first. A suggester with trigger `#` (like the tickets example above) does not open a second menu either: its items join this one, and the menu also opens for it where no tag can start (after a word, for example `PROJ#`).
+
 ## Plugins working together
 
 A plugin can publish an API for others, the way Dataview or Tasks are used from other Obsidian plugins:
