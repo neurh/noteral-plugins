@@ -683,7 +683,7 @@ export interface NoteralApp {
     /**
      * Read a database's rows with values keyed by property name.
      *
-     * Select/status values come back as option names. `where` matches exact values (case-insensitive for text).
+     * Select/status values come back as option names; relation values as lists of linked row ids; rollups as their computed result (a list of texts for show-original/unique). Buttons are left out. `where` matches exact values (case-insensitive for text).
      *
      * Permission: `databases.read`
      *

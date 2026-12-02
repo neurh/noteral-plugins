@@ -2040,7 +2040,7 @@ Get a database's properties (columns) and views.
 
 Read a database's rows with values keyed by property name.
 
-Select/status values come back as option names. `where` matches exact values (case-insensitive for text).
+Select/status values come back as option names; relation values as lists of linked row ids; rollups as their computed result (a list of texts for show-original/unique). Buttons are left out. `where` matches exact values (case-insensitive for text).
 
 **Permission:** `databases.read` · **Returns:** `DatabaseRowInfo[]` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
 
@@ -4558,6 +4558,12 @@ export interface DatabasePropertyInfo {
   error?: string;
   /** Number properties (and number formulas): how the value is shown, when not as a plain number. */
   display?: { style: "number" | "bar" | "ring" | "rating" | "heat"; color?: string; max?: number; showNumber?: boolean };
+  /** Relation properties: the database whose rows it links to; twoWay when the links also show (in sync) on that database; limit "one" allows a single link. Values are lists of row ids. */
+  relation?: { databaseId: string; twoWay?: boolean; limit?: "one" };
+  /** Rollup properties: reads `property` of the pages linked through `relation` and calculates `function` (showOriginal, countAll, sum, average, percentChecked, earliest, dateRange, …). Computed; cannot be set. */
+  rollup?: { relation: string; property: string; function: string };
+  /** Button properties: the label and how many actions a click runs. Buttons have no value. */
+  button?: { label: string; actions: number };
 }
 
 export interface DatabaseSchemaInfo {
