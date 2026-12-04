@@ -1,6 +1,6 @@
 # Extending the interface
 
-SDK 2 lets a plugin add real interface rather than only Markdown panels: right-sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets. Each of these is an **HTML view**, a sandboxed iframe you fill with your own HTML, CSS and script. The assistant uses the same methods, so anything it can build, a plugin can build too.
+SDK 2 lets a plugin add real interface rather than only Markdown panels: right-sidebar tabs, status-bar widgets, editor blocks, page-tree item types, canvas cards and Home widgets. Each of these is an **HTML view**, a sandboxed iframe you fill with your own HTML, CSS and script. The assistant uses the same methods, so anything it can build, a plugin can build too.
 
 | Surface | Methods | Permission |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ SDK 2 lets a plugin add real interface rather than only Markdown panels: right-s
 | Rail button | `rail.setItem`, `updateItem`, `removeItem`, `setItemLayout`, `configure`, `getLayout`, `list` | `ui.rail` (`list`/`getLayout`: none) |
 | Editor block | `blocks.registerType`, `unregisterType`, `listTypes`, `insert`, `setData` | `blocks` (`insert`/`setData`: `editor.write`) |
 | Page-tree item type | `nodes.registerType`, `unregisterType`, `listTypes`, `create`, `getData`, `setData` | `nodes` (`create`/`setData`: `pages.write`) |
+| Canvas card | `canvas.registerCardType`, `unregisterCardType`, `listCardTypes`, `read`, `addCards`, `updateCard`, `removeCards`, `connect` | `canvas` (`read`: `pages.read`; `listCardTypes`: none) |
 | Home | `home.listViews`, `createView`, `updateView`, `setBackground`, `addWidget`, `updateWidget`, … | `home` |
 | Appearance | `appearance.setTokens`, `styleComponent`, `addCss`, `removeCss`, `reset`, `listLayers`, `setLayer` | `appearance` |
 | Databases | `databases.embed`, `addView`, `updateView`, `queryView`, `addProperty`, `updateProperty`, `checkFormula`, … | `databases.read` / `databases.write` |
@@ -75,7 +76,7 @@ Views follow the app's theme automatically. Every token (`--bg`, `--text`, `--ac
 
 **Your CSS always wins.** The kit lives in a cascade layer (`@layer noteral`) and uses zero-specificity `:where()` selectors, so any rule you write overrides it, with no `!important` needed. The frame itself is **transparent**: `html` and `body` have no background, and the iframe follows the app's color scheme, so the browser doesn't paint a white or black canvas behind a view. If you want a card, give it a background yourself (`background: var(--bg-elevated)`).
 
-**Surfaces.** `noteral.surface` (also `<html data-surface="…">`) tells a view where it is drawn: `page`, `block`, `sidebar`, `status`, `home`, `panel`, `popover` or `overlay`. `noteral.fill` is `true` when the view should fill its box. Use them to adapt one view to several places:
+**Surfaces.** `noteral.surface` (also `<html data-surface="…">`) tells a view where it is drawn: `page`, `block`, `sidebar`, `status`, `home`, `panel`, `card` (a canvas card), `popover` or `overlay`. `noteral.fill` is `true` when the view should fill its box. Use them to adapt one view to several places:
 
 ```css
 html[data-surface="status"] body { font-size: 12px; }   /* the kit is already compact there */
@@ -131,6 +132,72 @@ await this.app.nodes.registerType({
 ```
 
 The item's title still shows in the page tree, tabs and search. In a `full` view you can show it yourself from `noteral.props.title`.
+
+## Custom canvas cards
+
+`canvas.registerCardType({ type, title, icon, html, defaultData, width, height, resizable, keepRatio })` adds a kind of card to every canvas. It shows up in the canvas's add menu, and `canvas.addCards` can place one from code. The canvas owns the card's position and size; your view fills the card's box (`noteral.surface` is `"card"`, `noteral.fill` is `true`, `html` and `body` are `height: 100%` with no padding and `overflow: hidden`). The view never resizes the card, so lay it out to fit whatever size the user drags it to.
+
+`noteral.props` for a card:
+
+| Field | Meaning |
+| --- | --- |
+| `data` | The card's saved data (a JSON object, up to 256 KB). New cards start with `defaultData`. |
+| `cardId` | The card's id on the canvas (use it with `canvas.updateCard`). |
+| `pageId` | The canvas page the card is on. |
+| `width`, `height` | The card's size in canvas units. |
+| `color` | The card's color (a tone such as `"blue"` or a hex color), or `undefined` for the default. |
+| `selected` | Whether the card is selected. |
+| `editable` | `false` when the canvas or the card is locked or read-only. Don't save then. |
+| `theme` | `"light"` or `"dark"`. |
+
+`noteral.setData(next)` saves the card's data as one undo step, and `noteral.onProps(fn)` runs when the card is resized, recolored, selected, or its data changes (also after an undo). Defaults: 320 × 220, resizable; sizes are clamped to 80–2000 wide and 60–2000 high. Removing the type with `canvas.unregisterCardType` (or disabling the plugin) leaves a placeholder on each card that keeps its data.
+
+```ts
+await this.app.canvas.registerCardType({
+  type: "acme.counter",
+  title: "Counter",
+  icon: "plus",
+  width: 220,
+  height: 140,
+  defaultData: { label: "Count", value: 0 },
+  html: `<style>
+      body { display: grid; place-items: center; gap: 6px; background: var(--bg-raised); }
+      .value { font-size: 36px; font-weight: 600; }
+    </style>
+    <div class="n-muted" id="label"></div>
+    <div class="value" id="value"></div>
+    <div class="n-row"><button id="minus">−</button><button id="plus">+</button></div>
+    <script>
+      const draw = (p) => { label.textContent = p.data.label; value.textContent = p.data.value; };
+      const bump = (by) => noteral.props.editable && noteral.setData({ ...noteral.props.data, value: noteral.props.data.value + by });
+      plus.onclick = () => bump(1);
+      minus.onclick = () => bump(-1);
+      noteral.onProps(draw); draw(noteral.props);
+    </script>`,
+});
+```
+
+### Reading and changing a canvas
+
+The `canvas.*` methods act on an open canvas, through the same undo history as the user's own edits. Without `pageId` they use the canvas used most recently; with `pageId` they open that canvas first. Positions and sizes are in canvas units, with `x`/`y` at a card's top-left corner.
+
+| Method | Does |
+| --- | --- |
+| `canvas.read({ pageId? })` | `{ pageId, title, cards, links }`. Each card has `id`, `type`, `x`, `y`, `width`, `height` and, by kind, `text`, `color`, `pageId`, `url`, `title`, `label`, `cardType`, `data`. |
+| `canvas.addCards({ cards, select? })` | Adds cards (`text`, `note`, `shape`, `page`, `link`, `embed`, `image`, `group` or `custom` with a `cardType`) and returns their ids. Cards without `x`/`y` go in a row at a free spot. |
+| `canvas.updateCard({ id, patch })` | Changes `text`, `title`, `url`, `label`, `color`, `x`, `y`, `width`, `height`, `locked` or a custom card's `data`. |
+| `canvas.removeCards({ ids })` | Removes cards (and the lines attached to them) or lines. |
+| `canvas.connect({ from, to, label?, color? })` | Draws a line from one card to another and returns its id. |
+
+```ts
+const canvas = await this.app.canvas.read();
+const notes = canvas.cards.filter((card) => card.type === "note");
+const [summary] = await this.app.canvas.addCards({
+  cards: [{ type: "note", text: `**${notes.length} notes**`, color: "yellow" }],
+  select: true,
+});
+for (const note of notes) await this.app.canvas.connect({ from: summary, to: note.id });
+```
 
 ## Menu items
 

@@ -198,6 +198,12 @@
       "title": "Menu items",
       "description": "Add items to page, tree, block, tab and status bar menus.",
       "risk": "low"
+    },
+    {
+      "id": "canvas",
+      "title": "Canvas cards",
+      "description": "Add new kinds of cards to canvases and change open canvases (rendered in a sandbox).",
+      "risk": "low"
     }
   ],
   "events": [
@@ -9907,6 +9913,477 @@
         "additionalProperties": false
       },
       "returns": "void"
+    },
+    {
+      "name": "canvas.registerCardType",
+      "summary": "Register a custom card type for canvases, drawn by an HTML view that fills the card.",
+      "details": "Cards of this type are added with canvas.addCards ({ type: \"custom\", cardType }) or from the canvas's add menu. The view (surface \"card\") fills the card's box and does not resize it; the canvas owns size and position. It gets `noteral.props` = { data, cardId, pageId, width, height, color, selected, editable, theme } and saves with `noteral.setData(next)` (one undo step). `noteral.onProps(fn)` runs when the card is resized, recolored, selected or its data changes. Registering the same type again replaces it; cards already on canvases keep their data.",
+      "permission": "canvas",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Type id (lowercase letters, digits, dots, dashes), e.g. \"acme.counter\".",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Type name shown in the add menu, e.g. \"Counter\".",
+            "maxLength": 60,
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "description": "Shown in the add menu.",
+            "maxLength": 160
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon: an emoji or a Lucide icon name such as \"chart-line\".",
+            "maxLength": 60
+          },
+          "html": {
+            "type": "string",
+            "description": "HTML for a sandboxed view (a fragment or a full document; inline <style> and <script> are fine, no remote scripts). The script gets a global `noteral` (props, setData, call, on, open, notify — see the View API guide). Theme tokens are available as CSS variables, and the kit classes n-btn, n-input, n-card, n-row, n-col, n-grid, n-chip, n-list, n-muted are predefined.",
+            "maxLength": 400000
+          },
+          "defaultData": {
+            "description": "Data for new cards (a JSON object).",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            ]
+          },
+          "width": {
+            "type": "integer",
+            "description": "Default width in canvas units.",
+            "minimum": 80,
+            "maximum": 2000,
+            "default": 320
+          },
+          "height": {
+            "type": "integer",
+            "description": "Default height in canvas units.",
+            "minimum": 60,
+            "maximum": 2000,
+            "default": 220
+          },
+          "resizable": {
+            "type": "boolean",
+            "description": "Whether the user can resize the card.",
+            "default": true
+          },
+          "keepRatio": {
+            "type": "boolean",
+            "description": "Keep the width/height ratio when resizing.",
+            "default": false
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "html"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "CardTypeInfo",
+      "example": "await app.canvas.registerCardType({\n  type: \"acme.counter\",\n  title: \"Counter\",\n  icon: \"plus\",\n  width: 220,\n  height: 140,\n  defaultData: { label: \"Count\", value: 0 },\n  html: `<button id=\"b\" class=\"n-btn\"></button>\n<script>\n  const b = document.getElementById(\"b\");\n  const draw = () => (b.textContent = noteral.props.data.label + \": \" + noteral.props.data.value);\n  b.onclick = () => noteral.setData({ ...noteral.props.data, value: noteral.props.data.value + 1 });\n  noteral.onProps(draw);\n  draw();\n</script>`,\n});"
+    },
+    {
+      "name": "canvas.unregisterCardType",
+      "summary": "Remove a custom card type (cards already on canvases show a placeholder and keep their data).",
+      "permission": "canvas",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Type id."
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
+    },
+    {
+      "name": "canvas.listCardTypes",
+      "summary": "List custom canvas card types.",
+      "permission": null,
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": "CardTypeInfo[]"
+    },
+    {
+      "name": "canvas.read",
+      "summary": "Read a canvas: its cards and the lines between them.",
+      "details": "Without pageId, reads the canvas used most recently (it must be open). With pageId, opens that canvas if needed. Includes unsaved edits. Positions and sizes are in canvas units; x/y is the card's top-left corner.",
+      "permission": "pages.read",
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "Canvas page id. Defaults to the canvas used most recently."
+          }
+        },
+        "additionalProperties": false
+      },
+      "returns": "CanvasInfo",
+      "example": "const canvas = await app.canvas.read();\nconst notes = canvas.cards.filter((card) => card.type === \"note\");"
+    },
+    {
+      "name": "canvas.addCards",
+      "summary": "Add cards to a canvas.",
+      "details": "Each card is { type, … }: text, note and shape take text (Markdown); page takes pageId; link, embed and image take url; group takes label; custom takes cardType (from canvas.listCardTypes) and data (defaults to the type's defaultData). Omitted x/y = a free spot near the middle of the view; omitted size = the kind's default. Adding is one undo step. Returns the new card ids in order.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "Canvas page id. Defaults to the canvas used most recently."
+          },
+          "cards": {
+            "type": "array",
+            "description": "Cards to add.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Card kind.",
+                  "enum": [
+                    "text",
+                    "note",
+                    "shape",
+                    "page",
+                    "link",
+                    "embed",
+                    "image",
+                    "group",
+                    "custom"
+                  ]
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Markdown (text, note, shape).",
+                  "maxLength": 20000
+                },
+                "title": {
+                  "type": "string",
+                  "description": "Title (link, embed, image).",
+                  "maxLength": 300
+                },
+                "url": {
+                  "type": "string",
+                  "description": "URL (link, embed, image).",
+                  "maxLength": 2000
+                },
+                "pageId": {
+                  "type": "string",
+                  "description": "Page shown (page cards)."
+                },
+                "label": {
+                  "type": "string",
+                  "description": "Group label.",
+                  "maxLength": 200
+                },
+                "color": {
+                  "type": "string",
+                  "description": "A tone (gray, brown, orange, yellow, green, blue, purple, pink, red) or #rrggbb.",
+                  "maxLength": 20
+                },
+                "x": {
+                  "type": "number",
+                  "description": "Left edge in canvas units."
+                },
+                "y": {
+                  "type": "number",
+                  "description": "Top edge in canvas units."
+                },
+                "width": {
+                  "type": "number",
+                  "description": "Width in canvas units.",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "height": {
+                  "type": "number",
+                  "description": "Height in canvas units.",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                "cardType": {
+                  "type": "string",
+                  "description": "Custom card type (custom cards).",
+                  "maxLength": 64
+                },
+                "data": {
+                  "type": "object",
+                  "description": "Card data (custom cards), JSON up to 256 KB.",
+                  "properties": {},
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "type"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 100
+          },
+          "select": {
+            "type": "boolean",
+            "description": "Select the new cards and move the view to them.",
+            "default": false
+          }
+        },
+        "required": [
+          "cards"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "string[]",
+      "example": "const [a, b] = await app.canvas.addCards({\n  cards: [\n    { type: \"note\", text: \"Idea\", color: \"yellow\" },\n    { type: \"custom\", cardType: \"acme.counter\", data: { label: \"Votes\", value: 0 } },\n  ],\n});\nawait app.canvas.connect({ from: a, to: b, label: \"counts\" });"
+    },
+    {
+      "name": "canvas.updateCard",
+      "summary": "Change a card on a canvas: text, position, size, color, data or lock.",
+      "details": "Only the given fields change. `data` replaces a custom card's data (a card view can do the same with noteral.setData). An empty string clears text, title, url, label or color. One undo step.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "Canvas page id. Defaults to the canvas used most recently."
+          },
+          "id": {
+            "type": "string",
+            "description": "Card id."
+          },
+          "patch": {
+            "type": "object",
+            "description": "Fields to change.",
+            "properties": {
+              "text": {
+                "type": "string",
+                "description": "Markdown (text, note, shape).",
+                "maxLength": 20000
+              },
+              "title": {
+                "type": "string",
+                "description": "Title.",
+                "maxLength": 300
+              },
+              "url": {
+                "type": "string",
+                "description": "URL.",
+                "maxLength": 2000
+              },
+              "label": {
+                "type": "string",
+                "description": "Group label.",
+                "maxLength": 200
+              },
+              "color": {
+                "type": "string",
+                "description": "A tone or #rrggbb; \"\" for the default.",
+                "maxLength": 20
+              },
+              "x": {
+                "type": "number",
+                "description": "Left edge."
+              },
+              "y": {
+                "type": "number",
+                "description": "Top edge."
+              },
+              "width": {
+                "type": "number",
+                "description": "Width.",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "height": {
+                "type": "number",
+                "description": "Height.",
+                "minimum": 1,
+                "maximum": 10000
+              },
+              "data": {
+                "type": "object",
+                "description": "New data (custom cards), JSON up to 256 KB.",
+                "properties": {},
+                "additionalProperties": true
+              },
+              "locked": {
+                "type": "boolean",
+                "description": "Lock the card in place."
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "patch"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
+    },
+    {
+      "name": "canvas.removeCards",
+      "summary": "Remove cards from a canvas, with the lines attached to them.",
+      "details": "Ids of lines (from canvas.read links) are accepted too. One undo step.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": true,
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "Canvas page id. Defaults to the canvas used most recently."
+          },
+          "ids": {
+            "type": "array",
+            "description": "Card or line ids.",
+            "items": {
+              "type": "string",
+              "description": "Id."
+            },
+            "maxItems": 500
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
+    },
+    {
+      "name": "canvas.connect",
+      "summary": "Draw a line from one card to another.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "Canvas page id. Defaults to the canvas used most recently."
+          },
+          "from": {
+            "type": "string",
+            "description": "Card id the line starts at."
+          },
+          "to": {
+            "type": "string",
+            "description": "Card id the line ends at (with an arrow)."
+          },
+          "label": {
+            "type": "string",
+            "description": "Text on the line.",
+            "maxLength": 200
+          },
+          "color": {
+            "type": "string",
+            "description": "A tone or #rrggbb.",
+            "maxLength": 20
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "string"
     },
     {
       "name": "home.listViews",

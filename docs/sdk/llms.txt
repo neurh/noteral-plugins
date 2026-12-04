@@ -197,6 +197,14 @@ Rules for agents writing plugins:
 - nodes.create({type, title?, parentId?, data?, open?}) → { pageId: string } [pages.write] — Create an item of a custom page type in the tree.
 - nodes.getData({pageId}) → { type: string; data: unknown } [pages.read] — Read a custom item's type and data.
 - nodes.setData({pageId, data}) → void [pages.write] — Replace a custom item's data.
+- canvas.registerCardType({type, title, description?, icon?, html, defaultData?, width?, height?, resizable?, keepRatio?, layer?}) → CardTypeInfo [canvas] — Register a custom card type for canvases, drawn by an HTML view that fills the card.
+- canvas.unregisterCardType({type, layer?}) → void [canvas] — Remove a custom card type (cards already on canvases show a placeholder and keep their data).
+- canvas.listCardTypes({}) → CardTypeInfo[] — List custom canvas card types.
+- canvas.read({pageId?}) → CanvasInfo [pages.read] — Read a canvas: its cards and the lines between them.
+- canvas.addCards({pageId?, cards, select?}) → string[] [canvas] — Add cards to a canvas.
+- canvas.updateCard({pageId?, id, patch}) → void [canvas] — Change a card on a canvas: text, position, size, color, data or lock.
+- canvas.removeCards({pageId?, ids}) → void [canvas] — Remove cards from a canvas, with the lines attached to them.
+- canvas.connect({pageId?, from, to, label?, color?}) → string [canvas] — Draw a line from one card to another.
 - home.listViews({}) → HomeViewSummary[] — List Home views (built-in templates and custom views).
 - home.widgetTypes({}) → HomeWidgetTypeInfo[] — List Home widget types with their default sizes.
 - home.getView({viewId}) → HomeViewInfo — Get a custom Home view with all widgets and settings.
@@ -275,3 +283,4 @@ Rules for agents writing plugins:
 - nodes (low): Add new kinds of items to the page tree (rendered in a sandbox).
 - home (medium): Create, change and remove Home views and widgets.
 - menus (low): Add items to page, tree, block, tab and status bar menus.
+- canvas (low): Add new kinds of cards to canvases and change open canvases (rendered in a sandbox).

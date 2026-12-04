@@ -6,6 +6,7 @@
     "assets.read",
     "assets.write",
     "blocks",
+    "canvas",
     "clipboard",
     "commands.execute",
     "databases.read",

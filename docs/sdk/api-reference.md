@@ -35,6 +35,7 @@ All methods take one params object and return a promise.
 - [`menus`](#menus)
 - [`blocks`](#blocks)
 - [`nodes`](#nodes)
+- [`canvas`](#canvas)
 - [`home`](#home)
 - [`views`](#views)
 - [`source`](#source)
@@ -2481,6 +2482,150 @@ Replace a custom item's data.
 | `pageId` | `string` | yes | Item id. |
 | `data` | `unknown` | yes | New data. |
 
+## canvas
+
+### `canvas.registerCardType`
+
+Register a custom card type for canvases, drawn by an HTML view that fills the card.
+
+Cards of this type are added with canvas.addCards ({ type: "custom", cardType }) or from the canvas's add menu. The view (surface "card") fills the card's box and does not resize it; the canvas owns size and position. It gets `noteral.props` = { data, cardId, pageId, width, height, color, selected, editable, theme } and saves with `noteral.setData(next)` (one undo step). `noteral.onProps(fn)` runs when the card is resized, recolored, selected or its data changes. Registering the same type again replaces it; cards already on canvases keep their data.
+
+**Permission:** `canvas` · **Returns:** `CardTypeInfo` · **Callers:** plugins, assistant · **Assistant modes:** Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `type` | `string` | yes | Type id (lowercase letters, digits, dots, dashes), e.g. "acme.counter". |
+| `title` | `string` | yes | Type name shown in the add menu, e.g. "Counter". |
+| `description` | `string` |  | Shown in the add menu. |
+| `icon` | `string` |  | Icon: an emoji or a Lucide icon name such as "chart-line". |
+| `html` | `string` | yes | HTML for a sandboxed view (a fragment or a full document; inline <style> and <script> are fine, no remote scripts). The script gets a global `noteral` (props, setData, call, on, open, notify — see the View API guide). Theme tokens are available as CSS variables, and the kit classes n-btn, n-input, n-card, n-row, n-col, n-grid, n-chip, n-list, n-muted are predefined. |
+| `defaultData` | `unknown` |  | Data for new cards (a JSON object). |
+| `width` | `number` |  | Default width in canvas units. Default `320`. |
+| `height` | `number` |  | Default height in canvas units. Default `220`. |
+| `resizable` | `boolean` |  | Whether the user can resize the card. Default `true`. |
+| `keepRatio` | `boolean` |  | Keep the width/height ratio when resizing. Default `false`. |
+| `layer` | `string` |  | Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. "base" writes the base look. |
+
+```ts
+await app.canvas.registerCardType({
+  type: "acme.counter",
+  title: "Counter",
+  icon: "plus",
+  width: 220,
+  height: 140,
+  defaultData: { label: "Count", value: 0 },
+  html: `<button id="b" class="n-btn"></button>
+<script>
+  const b = document.getElementById("b");
+  const draw = () => (b.textContent = noteral.props.data.label + ": " + noteral.props.data.value);
+  b.onclick = () => noteral.setData({ ...noteral.props.data, value: noteral.props.data.value + 1 });
+  noteral.onProps(draw);
+  draw();
+</script>`,
+});
+```
+
+### `canvas.unregisterCardType`
+
+Remove a custom card type (cards already on canvases show a placeholder and keep their data).
+
+**Permission:** `canvas` · **Returns:** `void` · **Callers:** plugins, assistant · **Assistant modes:** Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `type` | `string` | yes | Type id. |
+| `layer` | `string` |  | Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. "base" writes the base look. |
+
+### `canvas.listCardTypes`
+
+List custom canvas card types.
+
+**Permission:** none · **Returns:** `CardTypeInfo[]` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
+
+No parameters.
+
+### `canvas.read`
+
+Read a canvas: its cards and the lines between them.
+
+Without pageId, reads the canvas used most recently (it must be open). With pageId, opens that canvas if needed. Includes unsaved edits. Positions and sizes are in canvas units; x/y is the card's top-left corner.
+
+**Permission:** `pages.read` · **Returns:** `CanvasInfo` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `pageId` | `string` |  | Canvas page id. Defaults to the canvas used most recently. |
+
+```ts
+const canvas = await app.canvas.read();
+const notes = canvas.cards.filter((card) => card.type === "note");
+```
+
+### `canvas.addCards`
+
+Add cards to a canvas.
+
+Each card is { type, … }: text, note and shape take text (Markdown); page takes pageId; link, embed and image take url; group takes label; custom takes cardType (from canvas.listCardTypes) and data (defaults to the type's defaultData). Omitted x/y = a free spot near the middle of the view; omitted size = the kind's default. Adding is one undo step. Returns the new card ids in order.
+
+**Permission:** `canvas` · **Returns:** `string[]` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `pageId` | `string` |  | Canvas page id. Defaults to the canvas used most recently. |
+| `cards` | `{ /** Card kind. */ type: "text" \| "note" \| "shape" \| "page" \| "link" \| "embed" \| "image" \| "group" \| "custom"; /** Markdown (text, note, shape). */ text?: string; /** Title (link, embed, image). */ title?: string; /** URL (link, embed, image). */ url?: string; /** Page shown (page cards). */ pageId?: string; /** Group label. */ label?: string; /** A tone (gray, brown, orange, yellow, green, blue, purple, pink, red) or #rrggbb. */ color?: string; /** Left edge in canvas units. */ x?: number; /** Top edge in canvas units. */ y?: number; /** Width in canvas units. */ width?: number; /** Height in canvas units. */ height?: number; /** Custom card type (custom cards). */ cardType?: string; /** Card data (custom cards), JSON up to 256 KB. */ data?: Record<string, unknown>; }[]` | yes | Cards to add. |
+| `select` | `boolean` |  | Select the new cards and move the view to them. Default `false`. |
+
+```ts
+const [a, b] = await app.canvas.addCards({
+  cards: [
+    { type: "note", text: "Idea", color: "yellow" },
+    { type: "custom", cardType: "acme.counter", data: { label: "Votes", value: 0 } },
+  ],
+});
+await app.canvas.connect({ from: a, to: b, label: "counts" });
+```
+
+### `canvas.updateCard`
+
+Change a card on a canvas: text, position, size, color, data or lock.
+
+Only the given fields change. `data` replaces a custom card's data (a card view can do the same with noteral.setData). An empty string clears text, title, url, label or color. One undo step.
+
+**Permission:** `canvas` · **Returns:** `void` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `pageId` | `string` |  | Canvas page id. Defaults to the canvas used most recently. |
+| `id` | `string` | yes | Card id. |
+| `patch` | `{ /** Markdown (text, note, shape). */ text?: string; /** Title. */ title?: string; /** URL. */ url?: string; /** Group label. */ label?: string; /** A tone or #rrggbb; "" for the default. */ color?: string; /** Left edge. */ x?: number; /** Top edge. */ y?: number; /** Width. */ width?: number; /** Height. */ height?: number; /** New data (custom cards), JSON up to 256 KB. */ data?: Record<string, unknown>; /** Lock the card in place. */ locked?: boolean; }` | yes | Fields to change. |
+
+### `canvas.removeCards`
+
+Remove cards from a canvas, with the lines attached to them.
+
+Ids of lines (from canvas.read links) are accepted too. One undo step.
+
+**Permission:** `canvas` · **Returns:** `void` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator · **Asks first**
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `pageId` | `string` |  | Canvas page id. Defaults to the canvas used most recently. |
+| `ids` | `string[]` | yes | Card or line ids. |
+
+### `canvas.connect`
+
+Draw a line from one card to another.
+
+**Permission:** `canvas` · **Returns:** `string` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `pageId` | `string` |  | Canvas page id. Defaults to the canvas used most recently. |
+| `from` | `string` | yes | Card id the line starts at. |
+| `to` | `string` | yes | Card id the line ends at (with an arrow). |
+| `label` | `string` |  | Text on the line. |
+| `color` | `string` |  | A tone or #rrggbb. |
+
 ## home
 
 ### `home.listViews`
@@ -3030,6 +3175,7 @@ Subscribe with `this.registerEvent(name, handler)`. Events are only computed whi
 | `nodes` | low | **Custom page types.** Add new kinds of items to the page tree (rendered in a sandbox). |
 | `home` | medium | **Home.** Create, change and remove Home views and widgets. |
 | `menus` | low | **Menu items.** Add items to page, tree, block, tab and status bar menus. |
+| `canvas` | low | **Canvas cards.** Add new kinds of cards to canvases and change open canvases (rendered in a sandbox). |
 
 ## Types
 
@@ -3048,7 +3194,7 @@ export interface AppInfo {
 export interface ActivePage {
   id: string;
   title: string;
-  kind: "page" | "folder" | "database" | "row" | "custom";
+  kind: "page" | "folder" | "database" | "row" | "custom" | "canvas";
   paneId: string;
   /** True when the page is open in a live editor (editor.* methods work on it). */
   editable: boolean;
@@ -3106,7 +3252,7 @@ export interface PageBackgroundInfo {
 export interface PageStats {
   pageId: string;
   title: string;
-  kind: "page" | "folder" | "database" | "row" | "custom";
+  kind: "page" | "folder" | "database" | "row" | "custom" | "canvas";
   icon: string;
   parentId: string;
   createdAt: string;
@@ -3146,13 +3292,14 @@ export interface PageStats {
 export interface WorkspaceStats {
   workspaceId: string | null;
   workspaceName: string;
-  /** Every live item (pages, databases, rows, folders, custom). */
+  /** Every live item (pages, databases, rows, folders, custom, canvases). */
   total: number;
   pages: number;
   databases: number;
   rows: number;
   folders: number;
   custom: number;
+  canvases: number;
   topLevel: number;
   favorites: number;
   trashed: number;
@@ -3180,7 +3327,7 @@ export interface AppState {
     focused: boolean;
     maximized: boolean;
     activeTab: string;
-    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph" | "collection"; active: boolean }[];
+    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "canvas" | "graph" | "collection"; active: boolean }[];
   }[];
   openTabs: number;
   leftSidebar: { open: boolean; tab: string };
@@ -3200,7 +3347,7 @@ export interface PageInfo {
   title: string;
   icon: string;
   cover: string;
-  kind: "page" | "folder" | "database" | "row" | "custom";
+  kind: "page" | "folder" | "database" | "row" | "custom" | "canvas";
   /** Custom node type id, for kind "custom" (see nodes.listTypes). */
   nodeType?: string;
   parentId: string;
@@ -3505,6 +3652,7 @@ export interface LayerInfo extends Look {
   statusWidgets: StatusWidgetDefinition[];
   blockTypes: BlockTypeDefinition[];
   nodeTypes: NodeTypeDefinition[];
+  cardTypes?: CardTypeDefinition[];
 }
 
 export interface TokenInfo {
@@ -3671,6 +3819,23 @@ export interface NodeTypeDefinition {
   defaultData?: unknown;
 }
 
+/** A kind of canvas card (see canvas.registerCardType). */
+export interface CardTypeDefinition {
+  type: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  html: string;
+  defaultData?: unknown;
+  /** Default size in canvas units. */
+  width?: number;
+  height?: number;
+  /** false: the user cannot resize the card. */
+  resizable?: boolean;
+  /** Keep the width/height ratio when resizing. */
+  keepRatio?: boolean;
+}
+
 export interface ContributionOwnerInfo {
   kind: "plugin" | "layer";
   id: string;
@@ -3790,6 +3955,98 @@ export interface NodeTypeInfo {
   owner: ContributionOwnerInfo;
 }
 
+export interface CardTypeInfo {
+  type: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  /** Default size in canvas units. */
+  width: number;
+  height: number;
+  resizable: boolean;
+  keepRatio: boolean;
+  owner: ContributionOwnerInfo;
+}
+
+/** A card kind on a canvas. "custom" cards come from canvas.registerCardType. "draw" is a freehand stroke. */
+export type CanvasCardKind = "text" | "note" | "shape" | "page" | "image" | "link" | "embed" | "group" | "draw" | "custom";
+
+/** One card on a canvas (canvas.read). Positions and sizes are in canvas units. */
+export interface CanvasCardInfo {
+  id: string;
+  type: CanvasCardKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Markdown text of text, note and shape cards. */
+  text?: string;
+  /** A palette tone ("gray", "blue", …) or a hex color. */
+  color?: string;
+  /** Page cards: the page shown. */
+  pageId?: string;
+  /** Link, embed and image cards. */
+  url?: string;
+  title?: string;
+  /** A group's label. */
+  label?: string;
+  locked?: boolean;
+  /** Custom cards: the registered card type. */
+  cardType?: string;
+  /** Custom cards: the card's saved data. */
+  data?: Record<string, unknown>;
+}
+
+/** A line between two cards. */
+export interface CanvasLinkInfo {
+  id: string;
+  from: string;
+  to: string;
+  label?: string;
+  color?: string;
+}
+
+export interface CanvasInfo {
+  pageId: string;
+  title: string;
+  cards: CanvasCardInfo[];
+  links: CanvasLinkInfo[];
+}
+
+/** A card to add with canvas.addCards. Omitted position = a free spot near the middle of the view. */
+export interface CanvasCardInput {
+  type: "text" | "note" | "shape" | "page" | "link" | "embed" | "image" | "group" | "custom";
+  text?: string;
+  title?: string;
+  url?: string;
+  pageId?: string;
+  label?: string;
+  color?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  /** Custom cards: a type from canvas.listCardTypes. */
+  cardType?: string;
+  /** Custom cards: initial data (defaults to the type's defaultData). */
+  data?: Record<string, unknown>;
+}
+
+/** Fields canvas.updateCard can change. */
+export interface CanvasCardPatch {
+  text?: string;
+  title?: string;
+  url?: string;
+  label?: string;
+  color?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  data?: Record<string, unknown>;
+  locked?: boolean;
+}
+
 export interface MenuItemInfo {
   key: string;
   id: string;
@@ -3880,7 +4137,7 @@ export interface PluginTestResult {
   error?: string;
   logs: { level: string; message: string }[];
   commands: string[];
-  contributions: { sidebarTabs: string[]; statusWidgets: string[]; railItems: string[]; blockTypes: string[]; nodeTypes: string[]; menuItems: string[]; settings: string[]; overlays: string[]; propertyTypes: string[]; panels: string[]; statusItems: string[] };
+  contributions: { sidebarTabs: string[]; statusWidgets: string[]; railItems: string[]; blockTypes: string[]; nodeTypes: string[]; cardTypes: string[]; menuItems: string[]; settings: string[]; overlays: string[]; propertyTypes: string[]; panels: string[]; statusItems: string[] };
   /** App API methods the code called. */
   calls: string[];
   /** Write calls that were skipped during the test. */

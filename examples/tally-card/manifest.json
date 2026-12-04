@@ -1,0 +1,20 @@
+{
+  "id": "com.noteral.tally-card",
+  "name": "Tally Card",
+  "version": "1.0.0",
+  "sdkVersion": "2.0.0",
+  "description": "A canvas card that counts: a label and a number with + and − buttons. Shows how to add a custom card type to canvases.",
+  "author": "Noteral",
+  "entry": "main.js",
+  "permissions": ["canvas"],
+  "contributes": {
+    "commands": [
+      {
+        "id": "add-tally",
+        "title": "Tally Card: add a tally to the canvas",
+        "description": "Adds a tally card to the canvas you used last.",
+        "keywords": "canvas counter count tally"
+      }
+    ]
+  }
+}

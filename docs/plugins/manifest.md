@@ -86,6 +86,7 @@ Commands added only through `addCommand` don't need a manifest entry. Declaring 
 | `appearance` | Change theme tokens, style components, add CSS | medium |
 | `commands.execute` | List and run app and plugin commands | high |
 | `menus` | Add items to the page, tree, block, tab and status-bar menus | low |
+| `canvas` | Register custom canvas card types; add, change, connect and remove cards on canvases | low |
 | `clipboard` | Read and write clipboard text | medium |
 | `network` | HTTP requests through the app (no localhost or private ranges) | high |
 | `ui.status`, `ui.notify`, `ui.panel`, `ui.modal` | Status items, toasts, panels, confirm/prompt/pick dialogs | low |

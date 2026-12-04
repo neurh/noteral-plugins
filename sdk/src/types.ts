@@ -18,7 +18,7 @@ export interface AppInfo {
 export interface ActivePage {
   id: string;
   title: string;
-  kind: "page" | "folder" | "database" | "row" | "custom";
+  kind: "page" | "folder" | "database" | "row" | "custom" | "canvas";
   paneId: string;
   /** True when the page is open in a live editor (editor.* methods work on it). */
   editable: boolean;
@@ -76,7 +76,7 @@ export interface PageBackgroundInfo {
 export interface PageStats {
   pageId: string;
   title: string;
-  kind: "page" | "folder" | "database" | "row" | "custom";
+  kind: "page" | "folder" | "database" | "row" | "custom" | "canvas";
   icon: string;
   parentId: string;
   createdAt: string;
@@ -116,13 +116,14 @@ export interface PageStats {
 export interface WorkspaceStats {
   workspaceId: string | null;
   workspaceName: string;
-  /** Every live item (pages, databases, rows, folders, custom). */
+  /** Every live item (pages, databases, rows, folders, custom, canvases). */
   total: number;
   pages: number;
   databases: number;
   rows: number;
   folders: number;
   custom: number;
+  canvases: number;
   topLevel: number;
   favorites: number;
   trashed: number;
@@ -150,7 +151,7 @@ export interface AppState {
     focused: boolean;
     maximized: boolean;
     activeTab: string;
-    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph" | "collection"; active: boolean }[];
+    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "canvas" | "graph" | "collection"; active: boolean }[];
   }[];
   openTabs: number;
   leftSidebar: { open: boolean; tab: string };
@@ -170,7 +171,7 @@ export interface PageInfo {
   title: string;
   icon: string;
   cover: string;
-  kind: "page" | "folder" | "database" | "row" | "custom";
+  kind: "page" | "folder" | "database" | "row" | "custom" | "canvas";
   /** Custom node type id, for kind "custom" (see nodes.listTypes). */
   nodeType?: string;
   parentId: string;
@@ -475,6 +476,7 @@ export interface LayerInfo extends Look {
   statusWidgets: StatusWidgetDefinition[];
   blockTypes: BlockTypeDefinition[];
   nodeTypes: NodeTypeDefinition[];
+  cardTypes?: CardTypeDefinition[];
 }
 
 export interface TokenInfo {
@@ -641,6 +643,23 @@ export interface NodeTypeDefinition {
   defaultData?: unknown;
 }
 
+/** A kind of canvas card (see canvas.registerCardType). */
+export interface CardTypeDefinition {
+  type: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  html: string;
+  defaultData?: unknown;
+  /** Default size in canvas units. */
+  width?: number;
+  height?: number;
+  /** false: the user cannot resize the card. */
+  resizable?: boolean;
+  /** Keep the width/height ratio when resizing. */
+  keepRatio?: boolean;
+}
+
 export interface ContributionOwnerInfo {
   kind: "plugin" | "layer";
   id: string;
@@ -760,6 +779,98 @@ export interface NodeTypeInfo {
   owner: ContributionOwnerInfo;
 }
 
+export interface CardTypeInfo {
+  type: string;
+  title: string;
+  description?: string;
+  icon?: string;
+  /** Default size in canvas units. */
+  width: number;
+  height: number;
+  resizable: boolean;
+  keepRatio: boolean;
+  owner: ContributionOwnerInfo;
+}
+
+/** A card kind on a canvas. "custom" cards come from canvas.registerCardType. "draw" is a freehand stroke. */
+export type CanvasCardKind = "text" | "note" | "shape" | "page" | "image" | "link" | "embed" | "group" | "draw" | "custom";
+
+/** One card on a canvas (canvas.read). Positions and sizes are in canvas units. */
+export interface CanvasCardInfo {
+  id: string;
+  type: CanvasCardKind;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Markdown text of text, note and shape cards. */
+  text?: string;
+  /** A palette tone ("gray", "blue", …) or a hex color. */
+  color?: string;
+  /** Page cards: the page shown. */
+  pageId?: string;
+  /** Link, embed and image cards. */
+  url?: string;
+  title?: string;
+  /** A group's label. */
+  label?: string;
+  locked?: boolean;
+  /** Custom cards: the registered card type. */
+  cardType?: string;
+  /** Custom cards: the card's saved data. */
+  data?: Record<string, unknown>;
+}
+
+/** A line between two cards. */
+export interface CanvasLinkInfo {
+  id: string;
+  from: string;
+  to: string;
+  label?: string;
+  color?: string;
+}
+
+export interface CanvasInfo {
+  pageId: string;
+  title: string;
+  cards: CanvasCardInfo[];
+  links: CanvasLinkInfo[];
+}
+
+/** A card to add with canvas.addCards. Omitted position = a free spot near the middle of the view. */
+export interface CanvasCardInput {
+  type: "text" | "note" | "shape" | "page" | "link" | "embed" | "image" | "group" | "custom";
+  text?: string;
+  title?: string;
+  url?: string;
+  pageId?: string;
+  label?: string;
+  color?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  /** Custom cards: a type from canvas.listCardTypes. */
+  cardType?: string;
+  /** Custom cards: initial data (defaults to the type's defaultData). */
+  data?: Record<string, unknown>;
+}
+
+/** Fields canvas.updateCard can change. */
+export interface CanvasCardPatch {
+  text?: string;
+  title?: string;
+  url?: string;
+  label?: string;
+  color?: string;
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  data?: Record<string, unknown>;
+  locked?: boolean;
+}
+
 export interface MenuItemInfo {
   key: string;
   id: string;
@@ -850,7 +961,7 @@ export interface PluginTestResult {
   error?: string;
   logs: { level: string; message: string }[];
   commands: string[];
-  contributions: { sidebarTabs: string[]; statusWidgets: string[]; railItems: string[]; blockTypes: string[]; nodeTypes: string[]; menuItems: string[]; settings: string[]; overlays: string[]; propertyTypes: string[]; panels: string[]; statusItems: string[] };
+  contributions: { sidebarTabs: string[]; statusWidgets: string[]; railItems: string[]; blockTypes: string[]; nodeTypes: string[]; cardTypes: string[]; menuItems: string[]; settings: string[]; overlays: string[]; propertyTypes: string[]; panels: string[]; statusItems: string[] };
   /** App API methods the code called. */
   calls: string[];
   /** Write calls that were skipped during the test. */

@@ -80,7 +80,7 @@ class ReadingTime extends Plugin {
 register(ReadingTime);
 ```
 
-The full version lives in `examples/reading-time/`. `examples/meeting-notes/` shows writing into pages. Neither ships with the app; they're examples to copy.
+The full version lives in `examples/reading-time/`. `examples/meeting-notes/` shows writing into pages, and `examples/tally-card/` adds a custom canvas card. None of them ships with the app; they're examples to copy.
 
 ## The `Plugin` class
 
@@ -367,7 +367,7 @@ this.registerPropertyType({
 
 Ask for the smallest set that works. The install screen lists each permission with its risk level, and an update that adds permissions asks again. The full vocabulary is in the [API reference](../sdk/api-reference.md#permissions); the common ones:
 
-- **Low**: `editor.read`, `navigation`, `layout`, `menus`, `ui.status`, `ui.rail`, `ui.notify`, `ui.panel`, `ui.modal`, `settings.read`, `settings.write`, `assets.read`, `assets.write`, `workspaces.read`
+- **Low**: `editor.read`, `navigation`, `layout`, `menus`, `canvas`, `ui.status`, `ui.rail`, `ui.notify`, `ui.panel`, `ui.modal`, `settings.read`, `settings.write`, `assets.read`, `assets.write`, `workspaces.read`
 - **Medium**: `editor.write`, `pages.read`, `databases.read`, `search.read`, `ui.styles`, `ui.overlay`, `appearance`, `preferences`, `clipboard`
 - **High**: `pages.write`, `databases.write`, `workspaces.write`, `commands.execute`, `network` (any HTTP request through the app, which can send data off the device), `network.local` (`network` plus localhost and the local network, e.g. Ollama on `http://127.0.0.1:11434`)
 
