@@ -72,7 +72,7 @@ Each `find` must match once (whitespace differences are tolerated). If any edit 
 
 **Databases** take rows in bulk: `databases.addRows` adds up to 500 rows in one transaction, and `databases.updateRows` changes up to 500 rows in one call.
 
-**Databases in pages**: `databases.embed` adds a database to a page, either a link to an existing database or a new one created inside the page. When the assistant reads a page, an embedded database appears as a `<!-- database:<id> Title -->` line (custom blocks as `<!-- block:<id> kind -->`), so edits keep them in place. The assistant can also build chart and custom views, nested and/or filters, formula properties (checked before they are saved) and choose how rows open; see [Databases](plugins/ui.md#databases).
+**Databases in pages**: `databases.embed` adds a database to a page, either a link to an existing database or a new one created inside the page. When the assistant reads a page, an embedded database appears as a `<!-- database:<id> Title -->` line (custom blocks as `<!-- block:<id> kind -->`), so edits keep them in place. The assistant can also build chart, graph and custom views, nested and/or filters, formula properties (checked before they are saved) and choose how rows open; see [Databases](plugins/ui.md#databases).
 
 ## Token efficiency
 

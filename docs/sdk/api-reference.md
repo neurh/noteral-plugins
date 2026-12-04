@@ -696,7 +696,7 @@ To put a database inside a page's content, use databases.embed instead. Property
 | `title` | `string` | yes | Database title. |
 | `parentId` | `string` |  | Parent page/folder id. |
 | `properties` | `{ /** Property name. */ name: string; /** Property type. */ type: "text" \| "number" \| "select" \| "multiSelect" \| "status" \| "date" \| "checkbox" \| "url" \| "email" \| "phone" \| "createdTime" \| "lastEdited" \| "formula" \| "custom"; /** Options for select / multiSelect / status. */ options?: string[]; /** Formula source (type formula), e.g. {Price} * {Qty}, if({Done}, style("Done", "green"), fromNow({Due})) or formatNumber({Ratio}, "percent"). May span lines with // comments. Validated; see databases.formulaFunctions. */ formula?: string; /** Number format (number and formula properties). */ format?: "number" \| "commas" \| "percent" \| "dollar" \| "euro" \| "pound" \| "yen"; /** How date results of a formula show. */ dateFormat?: "relative" \| "short" \| "long" \| "iso"; /** How a number (or number-formula) property shows its value. Merged over the current display on updateProperty. */ display?: { /** number = plain text (clears the display); bar / ring = progress toward max; rating = stars; heat = tinted by size. */ style?: "number" \| "bar" \| "ring" \| "rating" \| "heat"; /** Fill colour; default = the app accent. */ color?: "default" \| "gray" \| "brown" \| "orange" \| "yellow" \| "green" \| "blue" \| "purple" \| "pink" \| "red"; /** The value that counts as full (bar/ring/heat; default 100, or 1 for percent format). For rating: the number of stars, 1–10 (default 5). */ max?: number; /** Bar / ring: also show the number (default true). */ showNumber?: boolean; }; /** For type custom: a registered property type id (databases.listPropertyTypes), e.g. "rating". */ customType?: string; /** For type custom: per-property options the type defines (its config fields), merged into the current ones; null for a key removes it. */ config?: unknown; }[]` |  | Columns besides the title. |
-| `view` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "custom"` |  | First view type. Default `"table"`. |
+| `view` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "graph" \| "custom"` |  | First view type. Default `"table"`. |
 | `open` | `boolean` |  | Open it in a tab. Default `true`. |
 
 ### `databases.embed`
@@ -713,7 +713,7 @@ With databaseId the block links that database (it stays where it is). Without it
 | `databaseId` | `string` |  | Existing database to link. Omit to create a new inline database. |
 | `title` | `string` |  | New database title. |
 | `properties` | `{ /** Property name. */ name: string; /** Property type. */ type: "text" \| "number" \| "select" \| "multiSelect" \| "status" \| "date" \| "checkbox" \| "url" \| "email" \| "phone" \| "createdTime" \| "lastEdited" \| "formula" \| "custom"; /** Options for select / multiSelect / status. */ options?: string[]; /** Formula source (type formula), e.g. {Price} * {Qty}, if({Done}, style("Done", "green"), fromNow({Due})) or formatNumber({Ratio}, "percent"). May span lines with // comments. Validated; see databases.formulaFunctions. */ formula?: string; /** Number format (number and formula properties). */ format?: "number" \| "commas" \| "percent" \| "dollar" \| "euro" \| "pound" \| "yen"; /** How date results of a formula show. */ dateFormat?: "relative" \| "short" \| "long" \| "iso"; /** How a number (or number-formula) property shows its value. Merged over the current display on updateProperty. */ display?: { /** number = plain text (clears the display); bar / ring = progress toward max; rating = stars; heat = tinted by size. */ style?: "number" \| "bar" \| "ring" \| "rating" \| "heat"; /** Fill colour; default = the app accent. */ color?: "default" \| "gray" \| "brown" \| "orange" \| "yellow" \| "green" \| "blue" \| "purple" \| "pink" \| "red"; /** The value that counts as full (bar/ring/heat; default 100, or 1 for percent format). For rating: the number of stars, 1–10 (default 5). */ max?: number; /** Bar / ring: also show the number (default true). */ showNumber?: boolean; }; /** For type custom: a registered property type id (databases.listPropertyTypes), e.g. "rating". */ customType?: string; /** For type custom: per-property options the type defines (its config fields), merged into the current ones; null for a key removes it. */ config?: unknown; }[]` |  | Columns besides the title. |
-| `view` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "custom"` |  | First view type of a new database. Default `"table"`. |
+| `view` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "graph" \| "custom"` |  | First view type of a new database. Default `"table"`. |
 | `position` | `"start" \| "end" \| "before" \| "after"` |  | Where in the page. Default `"end"`. |
 | `blockId` | `string` |  | Anchor block for before/after. |
 | `anchor` | `string` |  | Or: text from the anchor block (first block containing it). |
@@ -745,7 +745,7 @@ Add a property (column) to a database.
 
 Add a row; values are keyed by property name.
 
-Dates: ISO "2026-03-01". Selects: option name (created if missing). Multi-select: array of names. Checkbox: boolean.
+Dates: ISO "2026-03-01". Selects: option name (created if missing). Multi-select: array of names. Checkbox: boolean. `template` starts the row from one of the database's templates (id or name, or "default" for the database's default template): its values, page content, icon and cover are copied, then `values` and `title` apply on top. Without it the row starts empty.
 
 **Permission:** `databases.write` · **Returns:** `{ rowId: string }` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
 
@@ -754,6 +754,60 @@ Dates: ISO "2026-03-01". Selects: option name (created if missing). Multi-select
 | `databaseId` | `string` | yes | Database id. |
 | `title` | `string` |  | Row title. |
 | `values` | `Record<string, unknown>` |  | Property name → value. |
+| `template` | `string` |  | Template id or name, or "default" (see databases.listTemplates). |
+
+```ts
+await app.databases.addRow({ databaseId, template: "Bug report", values: { Priority: "High" } });
+```
+
+### `databases.listTemplates`
+
+List a database's templates (the choices under its New button).
+
+Templates are pages under the database that are not rows: queryRows, row counts and relations leave them out. Each has the database's properties; read or edit its content with pages.read / pages.write and its values with databases.updateRow.
+
+**Permission:** `databases.read` · **Returns:** `DatabaseTemplateInfo[]` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `databaseId` | `string` | yes | Database id. |
+
+### `databases.createTemplate`
+
+Add a template to a database.
+
+Values are keyed by property name, as in addRow. A title with placeholders ({{date}}, {{weekday}}, …) names the rows made from it; a plain title only names the template. Pass default: true to make new rows in every view start from it.
+
+**Permission:** `databases.write` · **Returns:** `{ templateId: string }` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `databaseId` | `string` | yes | Database id. |
+| `title` | `string` | yes | Template name. |
+| `values` | `Record<string, unknown>` |  | Property name → value. |
+| `markdown` | `string` |  | The template's page content, as Markdown. |
+| `default` | `boolean` |  | Make it the database's default template. Default `false`. |
+
+```ts
+await app.databases.createTemplate({ databaseId, title: "Bug report", values: { Status: "Triage" }, markdown: "## Steps to reproduce
+
+## Expected
+", default: true });
+```
+
+### `databases.setDefaultTemplate`
+
+Choose the template new rows start from.
+
+templateId "" means an empty page. With viewId the choice applies to that view only; without, it applies to every view (clearing per-view choices). Delete a template with pages.moveToTrash.
+
+**Permission:** `databases.write` · **Returns:** `void` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `databaseId` | `string` | yes | Database id. |
+| `templateId` | `string` | yes | Template id or name; "" for an empty page. |
+| `viewId` | `string` |  | A view id or name, to set only that view's default. |
 
 ### `databases.addRows`
 
@@ -828,7 +882,7 @@ const late = await app.databases.queryView({ databaseId, filters: [{ property: "
 
 ### `databases.addView`
 
-Add a view (table, board, gallery, list, calendar, chart or custom) with optional filters, sorts, grouping and settings.
+Add a view (table, board, gallery, list, calendar, chart, graph or custom) with optional filters, sorts, grouping and settings.
 
 **Permission:** `databases.write` · **Returns:** `DatabaseViewInfo` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
 
@@ -837,7 +891,7 @@ Add a view (table, board, gallery, list, calendar, chart or custom) with optiona
 | `databaseId` | `string` | yes | Database id. |
 | `name` | `string` |  | View name. |
 | `icon` | `string` |  | Tab icon: an emoji, or "" to use the layout icon. |
-| `type` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "custom"` |  | Layout. Default `"table"`. |
+| `type` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "graph" \| "custom"` |  | Layout. Default `"table"`. |
 | `filters` | `{ /** Property name or id ("title" or the title column's name for the title). */ property: string; /** Operator. */ op: "contains" \| "notContains" \| "is" \| "isNot" \| "startsWith" \| "endsWith" \| "isEmpty" \| "isNotEmpty" \| "eq" \| "neq" \| "gt" \| "lt" \| "gte" \| "lte" \| "before" \| "after" \| "onOrBefore" \| "onOrAfter" \| "within"; /** Value to compare with (omit for isEmpty / isNotEmpty). */ value?: unknown; }[]` |  | Filter rules (replaces the view's filters). Select/status values are option names (a list = any of); dates are ISO or @today/@yesterday/@tomorrow/@weekAgo/@weekAhead/@monthAgo/@monthAhead/@yearAgo; op within takes pastWeek\|pastMonth\|pastYear\|nextWeek\|nextMonth\|nextYear\|thisWeek\|thisMonth\|thisYear. Formulas filter as their result type. |
 | `filterMode` | `"and" \| "or"` |  | Match all rules (and) or any (or). |
 | `advanced` | `{ /** and: every item matches; or: any. */ mode?: "and" \| "or"; /** Rules { property, op, value } and nested groups { mode, items } (up to 4 levels). */ items: Record<string, unknown>[]; }` |  | Advanced filter tree, ANDed with `filters`. Pass { items: [] } to clear. |
@@ -862,6 +916,7 @@ Add a view (table, board, gallery, list, calendar, chart or custom) with optiona
 | `limit` | `number` |  | Rows shown before "Load more" (0 = default). |
 | `openIn` | `"modal" \| "side" \| "tab" \| "current"` |  | Where row pages open: modal (center peek, default), side (side peek), tab, current. |
 | `chart` | `{ /** Chart kind. */ kind?: "bar" \| "column" \| "line" \| "area" \| "pie" \| "donut" \| "scatter" \| "funnel" \| "radar" \| "heatmap" \| "number"; /** Category property (name), or createdTime / lastEdited. "" clears. */ x?: string; /** Group dates on x by. */ dateBucket?: "day" \| "week" \| "month" \| "quarter" \| "year"; /** Measure. count = rows; sum/average/median/min/max need a number y; countValues/countUnique count y's values. */ aggregate?: "count" \| "countValues" \| "countUnique" \| "sum" \| "average" \| "median" \| "min" \| "max"; /** Measured property (name). "" clears. */ y?: string; /** Property that splits each category into series. "" clears. */ series?: string; /** Stack series. */ stacked?: boolean; /** Stack to 100%. */ normalize?: boolean; /** Running total. */ cumulative?: boolean; /** Category order. */ sort?: "default" \| "label" \| "labelDesc" \| "value" \| "valueDesc"; /** Show the first N categories (the rest merge into Other). */ limit?: number; /** Skip the empty category. */ omitEmpty?: boolean; /** Smooth lines. */ smooth?: boolean; /** Value labels. */ labels?: boolean; /** Legend. */ legend?: boolean; /** Grid lines. */ grid?: boolean; /** Palette id. */ palette?: string; /** Height in px (inline databases). */ height?: number; /** Reference line value. */ goal?: number; /** Y axis minimum. */ yMin?: number; /** Y axis maximum. */ yMax?: number; /** Value number format. */ format?: "number" \| "commas" \| "percent" \| "dollar" \| "euro" \| "pound" \| "yen"; /** Chart title. */ title?: string; /** Zoom and pan (Ctrl/⌘+wheel, pinch, drag) on bar/column/line/area/scatter/grid heatmaps. Default true. */ zoom?: boolean; /** Range slider under the plot. Default false. */ zoomSlider?: boolean; /** Category axis title. "" clears. */ xTitle?: string; /** Value axis title. "" clears. */ yTitle?: string; /** Category axis labels. Default true. */ xLabels?: boolean; /** Value axis labels. Default true. */ yLabels?: boolean; /** Category label angle in degrees: 0, 30, 45, 60 or 90; unset rotates when crowded. */ labelAngle?: number; /** Logarithmic value axis (zero/negative values are left out). */ logScale?: boolean; /** What data labels show. Default value (bars/lines), namePercent (pies), nameValue (funnels). */ labelContent?: "value" \| "percent" \| "name" \| "nameValue" \| "namePercent"; /** Where data labels sit; unset picks per chart. */ labelPosition?: "inside" \| "outside"; /** Single-series bars: a colour per category, or one colour. Unset follows option colours. */ colorBy?: "category" \| "single"; /** Colour of single-colour charts: accent or an option colour (gray, brown, orange, yellow, green, blue, purple, pink, red). */ color?: string; /** Line shape (line/area/radar); overrides smooth. Default straight. */ curve?: "straight" \| "smooth" \| "step"; /** Point markers on lines; unset shows them when there are few points. */ points?: boolean; /** Area fill fades out. Default true. */ gradient?: boolean; /** Donut ring thickness, % of the radius. Default 34. */ donutWidth?: number; /** With limit: merge the rest into Other (default true) or drop it. */ other?: boolean; /** Combo chart (column/line/area): a second measure drawn as a line on a right axis. "" clears. */ aggregate2?: "" \| "count" \| "countValues" \| "countUnique" \| "sum" \| "average" \| "median" \| "min" \| "max"; /** Property (name) measured by aggregate2. "" clears. */ y2?: string; /** Legend position. Default top. */ legendPosition?: "top" \| "bottom" \| "left" \| "right"; /** Tooltip: group (all series at a category, default), item (one mark) or off. */ tooltip?: "group" \| "item" \| "off"; /** Goal line label. Default "Goal". */ goalLabel?: string; /** Message shown when the view has no rows. */ emptyText?: string; }` |  | Chart settings (chart views); merged into the current ones. |
+| `graph` | `{ /** Relation properties (names) whose links draw edges. Default every relation property; [] for none. */ relations?: string[]; /** Draw edges for page links and @-mentions between row pages (default true). */ pageLinks?: boolean; /** Show related pages outside this database as extra nodes (default true). */ outside?: boolean; /** Select, multi-select or status property (name) that colours nodes. Default the first status/select; "" for none. */ colorBy?: string; /** Node size: "connections" (default), "uniform", or a number property (name). */ sizeBy?: string; /** Select, multi-select or status property (name) whose options become hub nodes. "" for none. */ groupBy?: string; /** Property (name) shown as the node label. Default the title. */ label?: string; /** Which labels show: auto (as zoom allows, default), all, none. */ labels?: "auto" \| "all" \| "none"; /** Show rows with no connections (default true). */ orphans?: boolean; /** Draw arrows on one-way relations (default false). */ arrows?: boolean; /** Layout spacing, 0.5–2 (default 1). */ spacing?: number; /** Height of the graph in an inline database, px (default 420). */ height?: number; }` |  | Graph settings (graph views); merged into the current ones. Each row is a node. |
 | `custom` | `{ /** HTML/CSS/JS for a custom view, rendered in a sandboxed frame. The script gets window.noteral.database = { schema, view, rows } plus onChange(fn), openRow(id), setValue(rowId, propertyName, value), addRow(values?). Theme tokens are CSS variables; kit classes n-btn, n-card, n-list, n-item, n-chip, n-muted are predefined. */ html?: string; /** Frame height in px (inline databases). */ height?: number; }` |  | Custom view settings (custom views). |
 
 ```ts
@@ -870,9 +925,9 @@ await app.databases.addView({ databaseId, type: "chart", name: "Spend by month",
 
 ### `databases.updateView`
 
-Change a view: layout, filters (simple and advanced), sorts, grouping, visible properties, calculations, chart or custom settings, where rows open.
+Change a view: layout, filters (simple and advanced), sorts, grouping, visible properties, calculations, chart, graph or custom settings, where rows open.
 
-Only the fields you pass change. `filters`, `sorts` and `advanced` replace the existing ones; pass [] / { items: [] } to clear. `chart` merges into the current chart settings.
+Only the fields you pass change. `filters`, `sorts` and `advanced` replace the existing ones; pass [] / { items: [] } to clear. `chart` and `graph` merge into the current settings.
 
 **Permission:** `databases.write` · **Returns:** `DatabaseViewInfo` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
 
@@ -882,7 +937,7 @@ Only the fields you pass change. `filters`, `sorts` and `advanced` replace the e
 | `viewId` | `string` | yes | View id. |
 | `name` | `string` |  | View name. |
 | `icon` | `string` |  | Tab icon: an emoji, or "" to use the layout icon. |
-| `type` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "custom"` |  | Layout. |
+| `type` | `"table" \| "board" \| "gallery" \| "list" \| "calendar" \| "chart" \| "graph" \| "custom"` |  | Layout. |
 | `filters` | `{ /** Property name or id ("title" or the title column's name for the title). */ property: string; /** Operator. */ op: "contains" \| "notContains" \| "is" \| "isNot" \| "startsWith" \| "endsWith" \| "isEmpty" \| "isNotEmpty" \| "eq" \| "neq" \| "gt" \| "lt" \| "gte" \| "lte" \| "before" \| "after" \| "onOrBefore" \| "onOrAfter" \| "within"; /** Value to compare with (omit for isEmpty / isNotEmpty). */ value?: unknown; }[]` |  | Filter rules (replaces the view's filters). Select/status values are option names (a list = any of); dates are ISO or @today/@yesterday/@tomorrow/@weekAgo/@weekAhead/@monthAgo/@monthAhead/@yearAgo; op within takes pastWeek\|pastMonth\|pastYear\|nextWeek\|nextMonth\|nextYear\|thisWeek\|thisMonth\|thisYear. Formulas filter as their result type. |
 | `filterMode` | `"and" \| "or"` |  | Match all rules (and) or any (or). |
 | `advanced` | `{ /** and: every item matches; or: any. */ mode?: "and" \| "or"; /** Rules { property, op, value } and nested groups { mode, items } (up to 4 levels). */ items: Record<string, unknown>[]; }` |  | Advanced filter tree, ANDed with `filters`. Pass { items: [] } to clear. |
@@ -907,6 +962,7 @@ Only the fields you pass change. `filters`, `sorts` and `advanced` replace the e
 | `limit` | `number` |  | Rows shown before "Load more" (0 = default). |
 | `openIn` | `"modal" \| "side" \| "tab" \| "current"` |  | Where row pages open: modal (center peek, default), side (side peek), tab, current. |
 | `chart` | `{ /** Chart kind. */ kind?: "bar" \| "column" \| "line" \| "area" \| "pie" \| "donut" \| "scatter" \| "funnel" \| "radar" \| "heatmap" \| "number"; /** Category property (name), or createdTime / lastEdited. "" clears. */ x?: string; /** Group dates on x by. */ dateBucket?: "day" \| "week" \| "month" \| "quarter" \| "year"; /** Measure. count = rows; sum/average/median/min/max need a number y; countValues/countUnique count y's values. */ aggregate?: "count" \| "countValues" \| "countUnique" \| "sum" \| "average" \| "median" \| "min" \| "max"; /** Measured property (name). "" clears. */ y?: string; /** Property that splits each category into series. "" clears. */ series?: string; /** Stack series. */ stacked?: boolean; /** Stack to 100%. */ normalize?: boolean; /** Running total. */ cumulative?: boolean; /** Category order. */ sort?: "default" \| "label" \| "labelDesc" \| "value" \| "valueDesc"; /** Show the first N categories (the rest merge into Other). */ limit?: number; /** Skip the empty category. */ omitEmpty?: boolean; /** Smooth lines. */ smooth?: boolean; /** Value labels. */ labels?: boolean; /** Legend. */ legend?: boolean; /** Grid lines. */ grid?: boolean; /** Palette id. */ palette?: string; /** Height in px (inline databases). */ height?: number; /** Reference line value. */ goal?: number; /** Y axis minimum. */ yMin?: number; /** Y axis maximum. */ yMax?: number; /** Value number format. */ format?: "number" \| "commas" \| "percent" \| "dollar" \| "euro" \| "pound" \| "yen"; /** Chart title. */ title?: string; /** Zoom and pan (Ctrl/⌘+wheel, pinch, drag) on bar/column/line/area/scatter/grid heatmaps. Default true. */ zoom?: boolean; /** Range slider under the plot. Default false. */ zoomSlider?: boolean; /** Category axis title. "" clears. */ xTitle?: string; /** Value axis title. "" clears. */ yTitle?: string; /** Category axis labels. Default true. */ xLabels?: boolean; /** Value axis labels. Default true. */ yLabels?: boolean; /** Category label angle in degrees: 0, 30, 45, 60 or 90; unset rotates when crowded. */ labelAngle?: number; /** Logarithmic value axis (zero/negative values are left out). */ logScale?: boolean; /** What data labels show. Default value (bars/lines), namePercent (pies), nameValue (funnels). */ labelContent?: "value" \| "percent" \| "name" \| "nameValue" \| "namePercent"; /** Where data labels sit; unset picks per chart. */ labelPosition?: "inside" \| "outside"; /** Single-series bars: a colour per category, or one colour. Unset follows option colours. */ colorBy?: "category" \| "single"; /** Colour of single-colour charts: accent or an option colour (gray, brown, orange, yellow, green, blue, purple, pink, red). */ color?: string; /** Line shape (line/area/radar); overrides smooth. Default straight. */ curve?: "straight" \| "smooth" \| "step"; /** Point markers on lines; unset shows them when there are few points. */ points?: boolean; /** Area fill fades out. Default true. */ gradient?: boolean; /** Donut ring thickness, % of the radius. Default 34. */ donutWidth?: number; /** With limit: merge the rest into Other (default true) or drop it. */ other?: boolean; /** Combo chart (column/line/area): a second measure drawn as a line on a right axis. "" clears. */ aggregate2?: "" \| "count" \| "countValues" \| "countUnique" \| "sum" \| "average" \| "median" \| "min" \| "max"; /** Property (name) measured by aggregate2. "" clears. */ y2?: string; /** Legend position. Default top. */ legendPosition?: "top" \| "bottom" \| "left" \| "right"; /** Tooltip: group (all series at a category, default), item (one mark) or off. */ tooltip?: "group" \| "item" \| "off"; /** Goal line label. Default "Goal". */ goalLabel?: string; /** Message shown when the view has no rows. */ emptyText?: string; }` |  | Chart settings (chart views); merged into the current ones. |
+| `graph` | `{ /** Relation properties (names) whose links draw edges. Default every relation property; [] for none. */ relations?: string[]; /** Draw edges for page links and @-mentions between row pages (default true). */ pageLinks?: boolean; /** Show related pages outside this database as extra nodes (default true). */ outside?: boolean; /** Select, multi-select or status property (name) that colours nodes. Default the first status/select; "" for none. */ colorBy?: string; /** Node size: "connections" (default), "uniform", or a number property (name). */ sizeBy?: string; /** Select, multi-select or status property (name) whose options become hub nodes. "" for none. */ groupBy?: string; /** Property (name) shown as the node label. Default the title. */ label?: string; /** Which labels show: auto (as zoom allows, default), all, none. */ labels?: "auto" \| "all" \| "none"; /** Show rows with no connections (default true). */ orphans?: boolean; /** Draw arrows on one-way relations (default false). */ arrows?: boolean; /** Layout spacing, 0.5–2 (default 1). */ spacing?: number; /** Height of the graph in an inline database, px (default 420). */ height?: number; }` |  | Graph settings (graph views); merged into the current ones. Each row is a node. |
 | `custom` | `{ /** HTML/CSS/JS for a custom view, rendered in a sandboxed frame. The script gets window.noteral.database = { schema, view, rows } plus onChange(fn), openRow(id), setValue(rowId, propertyName, value), addRow(values?). Theme tokens are CSS variables; kit classes n-btn, n-card, n-list, n-item, n-chip, n-muted are predefined. */ html?: string; /** Frame height in px (inline databases). */ height?: number; }` |  | Custom view settings (custom views). |
 
 ### `databases.removeView`
@@ -946,7 +1002,7 @@ Move a view to another position in the view tabs.
 
 ### `databases.updateProperty`
 
-Rename a property, change its type, formula, number/date format or select options.
+Rename a property, change its type, icon, formula, number/date format or select options.
 
 `options` replaces the option list for select / multi-select / status; existing options keep their ids when the name matches. Changing the type converts existing values where possible (a formula turned into another type keeps its current results). Renaming updates references in other formulas.
 
@@ -958,6 +1014,7 @@ Rename a property, change its type, formula, number/date format or select option
 | `property` | `string` | yes | Property name or id ("title" or the title column's name for the title). |
 | `name` | `string` |  | New name. |
 | `type` | `"text" \| "number" \| "select" \| "multiSelect" \| "status" \| "date" \| "checkbox" \| "url" \| "email" \| "phone" \| "createdTime" \| "lastEdited" \| "formula" \| "custom"` |  | New type. |
+| `icon` | `string` |  | Icon shown before the name in place of the type icon: an emoji, "lucide:<name>" or an image URL. "" restores the type icon. |
 | `formula` | `string` |  | Formula source (type formula), e.g. {Price} * {Qty}, if({Done}, style("Done", "green"), fromNow({Due})) or formatNumber({Ratio}, "percent"). May span lines with // comments. Validated; see databases.formulaFunctions. |
 | `format` | `"number" \| "commas" \| "percent" \| "dollar" \| "euro" \| "pound" \| "yen"` |  | Number format (number and formula properties). |
 | `dateFormat` | `"relative" \| "short" \| "long" \| "iso"` |  | How date results of a formula show. |
@@ -1245,7 +1302,7 @@ Show/hide the sidebars and rail, resize them, or switch their tabs.
 | `railOpen` | `boolean` |  | Show the rail. |
 | `leftWidth` | `number` |  | Left sidebar width (220–420). |
 | `rightWidth` | `number` |  | Right sidebar width (240–440). |
-| `leftTab` | `"tree" \| "favorites" \| "recent" \| "trash"` |  | Left sidebar tab. |
+| `leftTab` | `"tree" \| "collections" \| "favorites" \| "recent" \| "trash"` |  | Left sidebar tab. |
 | `rightTab` | `"outline" \| "blocks" \| "backlinks" \| "graph" \| "info" \| "assistant"` |  | Right sidebar tab. |
 
 ### `layout.openOverlay`
@@ -3123,7 +3180,7 @@ export interface AppState {
     focused: boolean;
     maximized: boolean;
     activeTab: string;
-    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph"; active: boolean }[];
+    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph" | "collection"; active: boolean }[];
   }[];
   openTabs: number;
   leftSidebar: { open: boolean; tab: string };
@@ -3170,6 +3227,17 @@ export interface DatabaseInfo {
   properties: string[];
 }
 
+export interface DatabaseTemplateInfo {
+  /** The template's page id. */
+  id: string;
+  title: string;
+  icon: string;
+  /** New rows in views that follow the database start from it. */
+  isDefault: boolean;
+  /** Values the template gives new rows, keyed by property name. */
+  values: Record<string, unknown>;
+}
+
 export interface DatabasePropertyInfo {
   id: string;
   name: string;
@@ -3193,6 +3261,8 @@ export interface DatabasePropertyInfo {
   rollup?: { relation: string; property: string; function: string };
   /** Button properties: the label and how many actions a click runs. Buttons have no value. */
   button?: { label: string; actions: number };
+  /** The icon chosen for the property (emoji, "lucide:<name>" or an image URL), shown in place of its type icon. Absent = the type's icon. */
+  icon?: string;
 }
 
 export interface DatabaseSchemaInfo {
@@ -3209,6 +3279,30 @@ export interface DatabaseSchemaInfo {
 export type DatabaseFilterNode =
   | { id: string; property: string; op: string; value?: unknown }
   | { id: string; mode: "and" | "or"; items: DatabaseFilterNode[] };
+
+/** Graph view settings; property ids are returned as names. Unset fields use the defaults. */
+export interface DatabaseGraphInfo {
+  /** Relation properties that draw edges (default: every relation property). */
+  relations?: string[];
+  /** Page links and @-mentions between row pages draw edges (default true). */
+  pageLinks?: boolean;
+  /** Related pages outside the database appear as nodes (default true). */
+  outside?: boolean;
+  /** Option property colouring the nodes; "" for none. */
+  colorBy?: string;
+  /** "connections", "uniform", or a number property. */
+  sizeBy?: string;
+  /** Option property whose options become hub nodes. */
+  groupBy?: string;
+  /** Property used as the node label (default the title). */
+  label?: string;
+  labels?: "auto" | "all" | "none";
+  /** Rows with no connections are shown (default true). */
+  orphans?: boolean;
+  arrows?: boolean;
+  spacing?: number;
+  height?: number;
+}
 
 /** Chart view settings; property ids are returned as names. */
 export interface DatabaseChartInfo {
@@ -3265,7 +3359,7 @@ export interface DatabaseViewInfo {
   databaseId: string;
   id: string;
   name: string;
-  type: "table" | "board" | "gallery" | "list" | "calendar" | "chart" | "custom";
+  type: "table" | "board" | "gallery" | "list" | "calendar" | "chart" | "graph" | "custom";
   filters: { id: string; property: string; op: string; value?: unknown }[];
   filterMode: "and" | "or";
   /** Advanced filter tree, combined (AND) with `filters`. */
@@ -3297,6 +3391,8 @@ export interface DatabaseViewInfo {
   openIn?: "modal" | "side" | "tab" | "current";
   rowNumbers?: boolean;
   chart?: DatabaseChartInfo;
+  /** Graph views: the graph settings that differ from the defaults. */
+  graph?: DatabaseGraphInfo;
   /** Custom views: the HTML/CSS/JS rendered in a sandboxed frame. */
   custom?: { html: string; height?: number };
 }
@@ -3321,7 +3417,7 @@ export interface WorkspaceInfo {
 export interface TabInfo {
   id: string;
   title: string;
-  kind: "page" | "home" | "web" | "graph";
+  kind: "page" | "home" | "web" | "graph" | "collection";
   paneId: string;
   active: boolean;
 }

@@ -150,7 +150,7 @@ export interface AppState {
     focused: boolean;
     maximized: boolean;
     activeTab: string;
-    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph"; active: boolean }[];
+    tabs: { id: string; pageId: string; title: string; kind: "home" | "page" | "web" | "folder" | "database" | "row" | "custom" | "graph" | "collection"; active: boolean }[];
   }[];
   openTabs: number;
   leftSidebar: { open: boolean; tab: string };
@@ -197,6 +197,17 @@ export interface DatabaseInfo {
   properties: string[];
 }
 
+export interface DatabaseTemplateInfo {
+  /** The template's page id. */
+  id: string;
+  title: string;
+  icon: string;
+  /** New rows in views that follow the database start from it. */
+  isDefault: boolean;
+  /** Values the template gives new rows, keyed by property name. */
+  values: Record<string, unknown>;
+}
+
 export interface DatabasePropertyInfo {
   id: string;
   name: string;
@@ -220,6 +231,8 @@ export interface DatabasePropertyInfo {
   rollup?: { relation: string; property: string; function: string };
   /** Button properties: the label and how many actions a click runs. Buttons have no value. */
   button?: { label: string; actions: number };
+  /** The icon chosen for the property (emoji, "lucide:<name>" or an image URL), shown in place of its type icon. Absent = the type's icon. */
+  icon?: string;
 }
 
 export interface DatabaseSchemaInfo {
@@ -236,6 +249,30 @@ export interface DatabaseSchemaInfo {
 export type DatabaseFilterNode =
   | { id: string; property: string; op: string; value?: unknown }
   | { id: string; mode: "and" | "or"; items: DatabaseFilterNode[] };
+
+/** Graph view settings; property ids are returned as names. Unset fields use the defaults. */
+export interface DatabaseGraphInfo {
+  /** Relation properties that draw edges (default: every relation property). */
+  relations?: string[];
+  /** Page links and @-mentions between row pages draw edges (default true). */
+  pageLinks?: boolean;
+  /** Related pages outside the database appear as nodes (default true). */
+  outside?: boolean;
+  /** Option property colouring the nodes; "" for none. */
+  colorBy?: string;
+  /** "connections", "uniform", or a number property. */
+  sizeBy?: string;
+  /** Option property whose options become hub nodes. */
+  groupBy?: string;
+  /** Property used as the node label (default the title). */
+  label?: string;
+  labels?: "auto" | "all" | "none";
+  /** Rows with no connections are shown (default true). */
+  orphans?: boolean;
+  arrows?: boolean;
+  spacing?: number;
+  height?: number;
+}
 
 /** Chart view settings; property ids are returned as names. */
 export interface DatabaseChartInfo {
@@ -292,7 +329,7 @@ export interface DatabaseViewInfo {
   databaseId: string;
   id: string;
   name: string;
-  type: "table" | "board" | "gallery" | "list" | "calendar" | "chart" | "custom";
+  type: "table" | "board" | "gallery" | "list" | "calendar" | "chart" | "graph" | "custom";
   filters: { id: string; property: string; op: string; value?: unknown }[];
   filterMode: "and" | "or";
   /** Advanced filter tree, combined (AND) with `filters`. */
@@ -324,6 +361,8 @@ export interface DatabaseViewInfo {
   openIn?: "modal" | "side" | "tab" | "current";
   rowNumbers?: boolean;
   chart?: DatabaseChartInfo;
+  /** Graph views: the graph settings that differ from the defaults. */
+  graph?: DatabaseGraphInfo;
   /** Custom views: the HTML/CSS/JS rendered in a sandboxed frame. */
   custom?: { html: string; height?: number };
 }
@@ -348,7 +387,7 @@ export interface WorkspaceInfo {
 export interface TabInfo {
   id: string;
   title: string;
-  kind: "page" | "home" | "web" | "graph";
+  kind: "page" | "home" | "web" | "graph" | "collection";
   paneId: string;
   active: boolean;
 }

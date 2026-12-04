@@ -2097,6 +2097,7 @@
               "list",
               "calendar",
               "chart",
+              "graph",
               "custom"
             ],
             "default": "table"
@@ -2302,6 +2303,7 @@
               "list",
               "calendar",
               "chart",
+              "graph",
               "custom"
             ],
             "default": "table"
@@ -2498,7 +2500,7 @@
     {
       "name": "databases.addRow",
       "summary": "Add a row; values are keyed by property name.",
-      "details": "Dates: ISO \"2026-03-01\". Selects: option name (created if missing). Multi-select: array of names. Checkbox: boolean.",
+      "details": "Dates: ISO \"2026-03-01\". Selects: option name (created if missing). Multi-select: array of names. Checkbox: boolean. `template` starts the row from one of the database's templates (id or name, or \"default\" for the database's default template): its values, page content, icon and cover are copied, then `values` and `title` apply on top. Without it the row starts empty.",
       "permission": "databases.write",
       "tier": "content",
       "callers": [
@@ -2523,6 +2525,11 @@
             "description": "Property name → value.",
             "properties": {},
             "additionalProperties": true
+          },
+          "template": {
+            "type": "string",
+            "description": "Template id or name, or \"default\" (see databases.listTemplates).",
+            "maxLength": 300
           }
         },
         "required": [
@@ -2530,7 +2537,119 @@
         ],
         "additionalProperties": false
       },
-      "returns": "{ rowId: string }"
+      "returns": "{ rowId: string }",
+      "example": "await app.databases.addRow({ databaseId, template: \"Bug report\", values: { Priority: \"High\" } });"
+    },
+    {
+      "name": "databases.listTemplates",
+      "summary": "List a database's templates (the choices under its New button).",
+      "details": "Templates are pages under the database that are not rows: queryRows, row counts and relations leave them out. Each has the database's properties; read or edit its content with pages.read / pages.write and its values with databases.updateRow.",
+      "permission": "databases.read",
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "description": "Database id."
+          }
+        },
+        "required": [
+          "databaseId"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "DatabaseTemplateInfo[]"
+    },
+    {
+      "name": "databases.createTemplate",
+      "summary": "Add a template to a database.",
+      "details": "Values are keyed by property name, as in addRow. A title with placeholders ({{date}}, {{weekday}}, …) names the rows made from it; a plain title only names the template. Pass default: true to make new rows in every view start from it.",
+      "permission": "databases.write",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "description": "Database id."
+          },
+          "title": {
+            "type": "string",
+            "description": "Template name.",
+            "maxLength": 300
+          },
+          "values": {
+            "type": "object",
+            "description": "Property name → value.",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "markdown": {
+            "type": "string",
+            "description": "The template's page content, as Markdown.",
+            "maxLength": 200000
+          },
+          "default": {
+            "type": "boolean",
+            "description": "Make it the database's default template.",
+            "default": false
+          }
+        },
+        "required": [
+          "databaseId",
+          "title"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "{ templateId: string }",
+      "example": "await app.databases.createTemplate({ databaseId, title: \"Bug report\", values: { Status: \"Triage\" }, markdown: \"## Steps to reproduce\n\n## Expected\n\", default: true });"
+    },
+    {
+      "name": "databases.setDefaultTemplate",
+      "summary": "Choose the template new rows start from.",
+      "details": "templateId \"\" means an empty page. With viewId the choice applies to that view only; without, it applies to every view (clearing per-view choices). Delete a template with pages.moveToTrash.",
+      "permission": "databases.write",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "description": "Database id."
+          },
+          "templateId": {
+            "type": "string",
+            "description": "Template id or name; \"\" for an empty page.",
+            "maxLength": 300
+          },
+          "viewId": {
+            "type": "string",
+            "description": "A view id or name, to set only that view's default."
+          }
+        },
+        "required": [
+          "databaseId",
+          "templateId"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
     },
     {
       "name": "databases.addRows",
@@ -2877,7 +2996,7 @@
     },
     {
       "name": "databases.addView",
-      "summary": "Add a view (table, board, gallery, list, calendar, chart or custom) with optional filters, sorts, grouping and settings.",
+      "summary": "Add a view (table, board, gallery, list, calendar, chart, graph or custom) with optional filters, sorts, grouping and settings.",
       "permission": "databases.write",
       "tier": "content",
       "callers": [
@@ -2912,6 +3031,7 @@
               "list",
               "calendar",
               "chart",
+              "graph",
               "custom"
             ],
             "default": "table"
@@ -3502,6 +3622,80 @@
             },
             "additionalProperties": false
           },
+          "graph": {
+            "type": "object",
+            "description": "Graph settings (graph views); merged into the current ones. Each row is a node.",
+            "properties": {
+              "relations": {
+                "type": "array",
+                "description": "Relation properties (names) whose links draw edges. Default every relation property; [] for none.",
+                "items": {
+                  "type": "string",
+                  "description": "Property name or id (\"title\" or the title column's name for the title).",
+                  "maxLength": 100
+                },
+                "maxItems": 50
+              },
+              "pageLinks": {
+                "type": "boolean",
+                "description": "Draw edges for page links and @-mentions between row pages (default true)."
+              },
+              "outside": {
+                "type": "boolean",
+                "description": "Show related pages outside this database as extra nodes (default true)."
+              },
+              "colorBy": {
+                "type": "string",
+                "description": "Select, multi-select or status property (name) that colours nodes. Default the first status/select; \"\" for none.",
+                "maxLength": 100
+              },
+              "sizeBy": {
+                "type": "string",
+                "description": "Node size: \"connections\" (default), \"uniform\", or a number property (name).",
+                "maxLength": 100
+              },
+              "groupBy": {
+                "type": "string",
+                "description": "Select, multi-select or status property (name) whose options become hub nodes. \"\" for none.",
+                "maxLength": 100
+              },
+              "label": {
+                "type": "string",
+                "description": "Property (name) shown as the node label. Default the title.",
+                "maxLength": 100
+              },
+              "labels": {
+                "type": "string",
+                "description": "Which labels show: auto (as zoom allows, default), all, none.",
+                "enum": [
+                  "auto",
+                  "all",
+                  "none"
+                ]
+              },
+              "orphans": {
+                "type": "boolean",
+                "description": "Show rows with no connections (default true)."
+              },
+              "arrows": {
+                "type": "boolean",
+                "description": "Draw arrows on one-way relations (default false)."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "Layout spacing, 0.5–2 (default 1).",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "height": {
+                "type": "integer",
+                "description": "Height of the graph in an inline database, px (default 420).",
+                "minimum": 240,
+                "maximum": 900
+              }
+            },
+            "additionalProperties": false
+          },
           "custom": {
             "type": "object",
             "description": "Custom view settings (custom views).",
@@ -3531,8 +3725,8 @@
     },
     {
       "name": "databases.updateView",
-      "summary": "Change a view: layout, filters (simple and advanced), sorts, grouping, visible properties, calculations, chart or custom settings, where rows open.",
-      "details": "Only the fields you pass change. `filters`, `sorts` and `advanced` replace the existing ones; pass [] / { items: [] } to clear. `chart` merges into the current chart settings.",
+      "summary": "Change a view: layout, filters (simple and advanced), sorts, grouping, visible properties, calculations, chart, graph or custom settings, where rows open.",
+      "details": "Only the fields you pass change. `filters`, `sorts` and `advanced` replace the existing ones; pass [] / { items: [] } to clear. `chart` and `graph` merge into the current settings.",
       "permission": "databases.write",
       "tier": "content",
       "callers": [
@@ -3571,6 +3765,7 @@
               "list",
               "calendar",
               "chart",
+              "graph",
               "custom"
             ]
           },
@@ -4160,6 +4355,80 @@
             },
             "additionalProperties": false
           },
+          "graph": {
+            "type": "object",
+            "description": "Graph settings (graph views); merged into the current ones. Each row is a node.",
+            "properties": {
+              "relations": {
+                "type": "array",
+                "description": "Relation properties (names) whose links draw edges. Default every relation property; [] for none.",
+                "items": {
+                  "type": "string",
+                  "description": "Property name or id (\"title\" or the title column's name for the title).",
+                  "maxLength": 100
+                },
+                "maxItems": 50
+              },
+              "pageLinks": {
+                "type": "boolean",
+                "description": "Draw edges for page links and @-mentions between row pages (default true)."
+              },
+              "outside": {
+                "type": "boolean",
+                "description": "Show related pages outside this database as extra nodes (default true)."
+              },
+              "colorBy": {
+                "type": "string",
+                "description": "Select, multi-select or status property (name) that colours nodes. Default the first status/select; \"\" for none.",
+                "maxLength": 100
+              },
+              "sizeBy": {
+                "type": "string",
+                "description": "Node size: \"connections\" (default), \"uniform\", or a number property (name).",
+                "maxLength": 100
+              },
+              "groupBy": {
+                "type": "string",
+                "description": "Select, multi-select or status property (name) whose options become hub nodes. \"\" for none.",
+                "maxLength": 100
+              },
+              "label": {
+                "type": "string",
+                "description": "Property (name) shown as the node label. Default the title.",
+                "maxLength": 100
+              },
+              "labels": {
+                "type": "string",
+                "description": "Which labels show: auto (as zoom allows, default), all, none.",
+                "enum": [
+                  "auto",
+                  "all",
+                  "none"
+                ]
+              },
+              "orphans": {
+                "type": "boolean",
+                "description": "Show rows with no connections (default true)."
+              },
+              "arrows": {
+                "type": "boolean",
+                "description": "Draw arrows on one-way relations (default false)."
+              },
+              "spacing": {
+                "type": "number",
+                "description": "Layout spacing, 0.5–2 (default 1).",
+                "minimum": 0.5,
+                "maximum": 2
+              },
+              "height": {
+                "type": "integer",
+                "description": "Height of the graph in an inline database, px (default 420).",
+                "minimum": 240,
+                "maximum": 900
+              }
+            },
+            "additionalProperties": false
+          },
           "custom": {
             "type": "object",
             "description": "Custom view settings (custom views).",
@@ -4291,7 +4560,7 @@
     },
     {
       "name": "databases.updateProperty",
-      "summary": "Rename a property, change its type, formula, number/date format or select options.",
+      "summary": "Rename a property, change its type, icon, formula, number/date format or select options.",
       "details": "`options` replaces the option list for select / multi-select / status; existing options keep their ids when the name matches. Changing the type converts existing values where possible (a formula turned into another type keeps its current results). Renaming updates references in other formulas.",
       "permission": "databases.write",
       "tier": "content",
@@ -4336,6 +4605,11 @@
               "formula",
               "custom"
             ]
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon shown before the name in place of the type icon: an emoji, \"lucide:<name>\" or an image URL. \"\" restores the type icon.",
+            "maxLength": 2048
           },
           "formula": {
             "type": "string",
@@ -5077,6 +5351,7 @@
             "description": "Left sidebar tab.",
             "enum": [
               "tree",
+              "collections",
               "favorites",
               "recent",
               "trash"
