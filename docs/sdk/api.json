@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "2.3.1",
+  "sdkVersion": "2.3.2",
   "generatedFrom": "frontend/src/sdk-host/spec.ts",
   "tiers": {
     "read": "Ask mode and up",
