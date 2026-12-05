@@ -21,7 +21,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // @generated permissions start
-export const SDK_VERSION = "2.3.2";
+export const SDK_VERSION = "2.3.3";
 export const PERMISSIONS = [
   { id: "editor.read", title: "Read the open page", risk: "low" },
   { id: "editor.write", title: "Edit the open page", risk: "medium" },

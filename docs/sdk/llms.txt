@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.2) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.3) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -202,6 +202,7 @@ Rules for agents writing plugins:
 - canvas.listCardTypes({}) → CardTypeInfo[] — List custom canvas card types.
 - canvas.read({pageId?}) → CanvasInfo [pages.read] — Read a canvas: its cards and the lines between them.
 - canvas.addCards({pageId?, cards, select?}) → string[] [canvas] — Add cards to a canvas.
+- canvas.build({pageId?, layout?, cards?, links?, updates?, groups?, select?}) → CanvasBuildResult [canvas] — Build on a canvas in one step: new cards laid out as a mind map, flow, grid, columns or timeline, with lines, rewrites and frames.
 - canvas.updateCard({pageId?, id, patch}) → void [canvas] — Change a card on a canvas: text, position, size, color, data or lock.
 - canvas.removeCards({pageId?, ids}) → void [canvas] — Remove cards from a canvas, with the lines attached to them.
 - canvas.connect({pageId?, from, to, label?, color?}) → string [canvas] — Draw a line from one card to another.

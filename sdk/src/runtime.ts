@@ -24,7 +24,7 @@ import type {
 /** "workspace" keeps one copy per workspace; "global" is shared by all of them. */
 export type StorageScope = "workspace" | "global";
 
-export const SDK_VERSION = "2.3.2";
+export const SDK_VERSION = "2.3.3";
 
 type Json = Record<string, unknown>;
 type Disposer = () => void;

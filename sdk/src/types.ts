@@ -793,7 +793,7 @@ export interface CardTypeInfo {
 }
 
 /** A card kind on a canvas. "custom" cards come from canvas.registerCardType. "draw" is a freehand stroke. */
-export type CanvasCardKind = "text" | "note" | "shape" | "page" | "image" | "link" | "embed" | "group" | "draw" | "custom";
+export type CanvasCardKind = "text" | "note" | "shape" | "page" | "image" | "link" | "embed" | "group" | "draw" | "custom" | "icon";
 
 /** One card on a canvas (canvas.read). Positions and sizes are in canvas units. */
 export interface CanvasCardInfo {
@@ -812,8 +812,10 @@ export interface CanvasCardInfo {
   /** Link, embed and image cards. */
   url?: string;
   title?: string;
-  /** A group's label. */
+  /** A group's label; an icon sticker's caption. */
   label?: string;
+  /** Icon stickers: "emoji:🚀", "lucide:rocket" (optionally ":#rrggbb") or an uploaded image. */
+  icon?: string;
   locked?: boolean;
   /** Custom cards: the registered card type. */
   cardType?: string;
@@ -835,16 +837,45 @@ export interface CanvasInfo {
   title: string;
   cards: CanvasCardInfo[];
   links: CanvasLinkInfo[];
+  /** Ids of the cards the user has selected. */
+  selected: string[];
+}
+
+/** A new card in canvas.build. */
+export interface CanvasBuildCard {
+  /** Your own short name for the card, used by parent, links and the result. */
+  key: string;
+  kind?: "note" | "card" | "shape" | "todo";
+  text: string;
+  color?: string;
+  /** A new card's key or an existing card's id: this card hangs off it, with a line. */
+  parent?: string;
+  /** Column label (layout "columns"). */
+  group?: string;
+}
+
+/** What canvas.build did. */
+export interface CanvasBuildResult {
+  /** Each new card's key → its id. */
+  ids: Record<string, string>;
+  added: number;
+  updated: number;
+  linked: number;
+  grouped: number;
+  /** Ids named in the call that aren't on the canvas (ignored). */
+  skipped?: string[];
 }
 
 /** A card to add with canvas.addCards. Omitted position = a free spot near the middle of the view. */
 export interface CanvasCardInput {
-  type: "text" | "note" | "shape" | "page" | "link" | "embed" | "image" | "group" | "custom";
+  type: "text" | "note" | "shape" | "page" | "link" | "embed" | "image" | "group" | "custom" | "icon";
   text?: string;
   title?: string;
   url?: string;
   pageId?: string;
   label?: string;
+  /** Icon stickers: "emoji:🚀" or "lucide:rocket" (optionally ":#rrggbb"). */
+  icon?: string;
   color?: string;
   x?: number;
   y?: number;
@@ -862,6 +893,7 @@ export interface CanvasCardPatch {
   title?: string;
   url?: string;
   label?: string;
+  icon?: string;
   color?: string;
   x?: number;
   y?: number;
