@@ -871,7 +871,7 @@ export interface NoteralApp {
     /**
      * Add a template to a database.
      *
-     * Values are keyed by property name, as in addRow. A title with placeholders ({{date}}, {{weekday}}, …) names the rows made from it; a plain title only names the template. Pass default: true to make new rows in every view start from it.
+     * Values are keyed by property name, as in addRow. Rows made from it start with its title, with placeholders ({{date}}, {{weekday}}, …) filled in. Pass default: true to make new rows in every view start from it.
      *
      * Permission: `databases.write`
      *

@@ -2575,7 +2575,7 @@
     {
       "name": "databases.createTemplate",
       "summary": "Add a template to a database.",
-      "details": "Values are keyed by property name, as in addRow. A title with placeholders ({{date}}, {{weekday}}, …) names the rows made from it; a plain title only names the template. Pass default: true to make new rows in every view start from it.",
+      "details": "Values are keyed by property name, as in addRow. Rows made from it start with its title, with placeholders ({{date}}, {{weekday}}, …) filled in. Pass default: true to make new rows in every view start from it.",
       "permission": "databases.write",
       "tier": "content",
       "callers": [
