@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "2.3.3",
+  "sdkVersion": "2.3.4",
   "generatedFrom": "frontend/src/sdk-host/spec.ts",
   "tiers": {
     "read": "Ask mode and up",
@@ -65,6 +65,18 @@
       "id": "ui.rail",
       "title": "Rail buttons",
       "description": "Add buttons to the left rail, and move or hide its buttons.",
+      "risk": "low"
+    },
+    {
+      "id": "ui.topbar",
+      "title": "Top bar",
+      "description": "Add buttons to the top bar, and move, hide or restyle its items.",
+      "risk": "low"
+    },
+    {
+      "id": "ui.panes",
+      "title": "Pane header buttons",
+      "description": "Add buttons to pane headers and the tab strip.",
       "risk": "low"
     },
     {
@@ -6085,7 +6097,7 @@
     {
       "name": "appearance.listLayers",
       "summary": "List customization layers: switchable bundles of looks, sidebar tabs, status widgets, block and page types.",
-      "details": "The assistant writes each chat's changes to its own layer; plugins get one too. Users manage them in Plugins → Created.",
+      "details": "The assistant writes each chat's changes to its own layer; plugins get one too. Users see each one as a customization in the plugin manager (Plugins → Installed / Created), where it can be turned off, renamed, exported to a file or removed.",
       "permission": "appearance",
       "tier": "read",
       "callers": [
@@ -6102,7 +6114,7 @@
     },
     {
       "name": "appearance.setLayer",
-      "summary": "Create a layer or change its name, description or on/off state.",
+      "summary": "Create a layer or change its name (rename it), description or on/off state.",
       "permission": "appearance",
       "tier": "app",
       "callers": [
@@ -6426,8 +6438,8 @@
     },
     {
       "name": "ui.ask",
-      "summary": "Ask the user a question with choices and/or a free-text answer, and wait for the reply.",
-      "details": "For the assistant this renders an inline question card in the chat; for plugins a dialog. Use it to clarify requirements or let the user choose between options instead of guessing. Returns { answer, choices, cancelled }.",
+      "summary": "Ask the user one question, or several in rounds, with choices and/or a free-text answer, and wait for the reply.",
+      "details": "For the assistant this renders an inline question card in the chat; for plugins a dialog. Use it to clarify requirements or let the user choose between options instead of guessing. Pass `question` for one question. Pass `questions` (up to 8) to ask several in one go: the user answers them one after another with Back, Skip and Skip all, and `question` becomes an optional intro. Returns { answer, choices, cancelled }, plus `answers` (one { question, answer, choices, cancelled } per round) when `questions` was used.",
       "permission": "ui.modal",
       "tier": "read",
       "callers": [
@@ -6440,9 +6452,8 @@
         "properties": {
           "question": {
             "type": "string",
-            "description": "The question.",
-            "maxLength": 1000,
-            "minLength": 1
+            "description": "The question (with `questions`: an optional intro line).",
+            "maxLength": 1000
           },
           "options": {
             "type": "array",
@@ -6482,11 +6493,67 @@
             "type": "string",
             "description": "Placeholder for the typed answer.",
             "maxLength": 120
+          },
+          "questions": {
+            "type": "array",
+            "description": "Several questions asked in rounds, one after another. Each takes the same fields as a single ask.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string",
+                  "description": "The question.",
+                  "maxLength": 1000,
+                  "minLength": 1
+                },
+                "options": {
+                  "type": "array",
+                  "description": "Choices.",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "label": {
+                        "type": "string",
+                        "description": "Choice label.",
+                        "maxLength": 120
+                      },
+                      "description": {
+                        "type": "string",
+                        "description": "One-line explanation.",
+                        "maxLength": 300
+                      }
+                    },
+                    "required": [
+                      "label"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "maxItems": 8
+                },
+                "multiple": {
+                  "type": "boolean",
+                  "description": "Allow picking several choices.",
+                  "default": false
+                },
+                "allowText": {
+                  "type": "boolean",
+                  "description": "Allow a typed answer (always on when there are no options).",
+                  "default": true
+                },
+                "placeholder": {
+                  "type": "string",
+                  "description": "Placeholder for the typed answer.",
+                  "maxLength": 120
+                }
+              },
+              "required": [
+                "question"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 8
           }
         },
-        "required": [
-          "question"
-        ],
         "additionalProperties": false
       },
       "returns": "AskResult"
@@ -9219,6 +9286,1105 @@
       },
       "returns": "RailLayoutInfo",
       "example": "await noteral.app.rail.setItemLayout({ key: \"builtin:graph\", group: \"top\", index: 0 });"
+    },
+    {
+      "name": "topBar.list",
+      "summary": "List the top bar items (built-in and added by plugins or layers) with where each shows now: side, order, position and whether it is hidden.",
+      "details": "Built-in keys: builtin:sidebarLeft (left sidebar toggle), builtin:search (the search box), builtin:assistant (the AI button; it joins the search box while it directly follows it), builtin:sidebarRight (inspector toggle). Added buttons use their contribution key (\"plugin:<plugin id>:<id>\"). The window controls and the focus-mode exit button aren't items and always show. Order is left, center, right, then hidden items.",
+      "permission": null,
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": "TopBarItemInfo[]",
+      "example": "const items = await noteral.app.topBar.list();"
+    },
+    {
+      "name": "topBar.setItem",
+      "summary": "Add or replace a button on the top bar: an icon (and optional label) with a tooltip and badge; a click runs a command, opens a popover under it or shows one of your sidebar tabs.",
+      "details": "Give what a click should do: `command` (an app command id, or one of your plugin's commands, which then gets { source: \"topBar\", item, anchor }), `popup` (your HTML in a popover under the button; a second click closes it) or `tab` (a sidebar tab id or key; the button shows pressed while it is open). Buttons go to the right side unless `side` says otherwise, after the built-ins (they use orders 10 and 20); the user's own top bar layout always wins. At most 6 buttons per plugin or layer. Use topBar.updateItem for badges and live state.",
+      "permission": "ui.topbar",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Button id (letters, digits, dots, dashes, underscores).",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Name, shown as the tooltip and in the right-click menu.",
+            "maxLength": 60,
+            "minLength": 1
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon: an emoji or a Lucide icon name such as \"chart-line\".",
+            "maxLength": 60
+          },
+          "label": {
+            "type": "string",
+            "description": "Short text after the icon (keep it to a word or two).",
+            "maxLength": 24
+          },
+          "tooltip": {
+            "type": "string",
+            "description": "Longer hover text (defaults to the title).",
+            "maxLength": 300
+          },
+          "side": {
+            "type": "string",
+            "description": "Top bar side.",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "description": "Order within the side (lower first; built-ins use 10, 20).",
+            "minimum": -1000,
+            "maximum": 1000,
+            "default": 50
+          },
+          "command": {
+            "type": "string",
+            "description": "Command id to run on click (see commands.list).",
+            "maxLength": 160
+          },
+          "popup": {
+            "description": "Popover opened by a click, under the button: { html, width?, height?, placement?, bare?, persistent?, data? } (or just the html string). Default placement: bottom-end.",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            ]
+          },
+          "tab": {
+            "type": "string",
+            "description": "Sidebar tab to show on click: a tab id (yours first) or key from sidebar.list.",
+            "maxLength": 200
+          },
+          "badge": {
+            "description": "Small pill on the button's corner: a count or short label (max 12 chars).",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            ]
+          },
+          "tone": {
+            "type": "string",
+            "description": "Badge colour.",
+            "enum": [
+              "default",
+              "muted",
+              "accent",
+              "success",
+              "warning",
+              "danger"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Draw the button pressed (e.g. while your panel is open)."
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "icon"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "TopBarItemInfo",
+      "example": "await noteral.app.topBar.setItem({ id: \"sync\", title: \"Sync now\", icon: \"refresh-cw\", side: \"right\", command: \"sync\" });"
+    },
+    {
+      "name": "topBar.updateItem",
+      "summary": "Change some fields of one of your top bar buttons (badge, icon, label, active, action…) without resending it; null removes a field.",
+      "details": "Cheap enough for live counts. title and icon can be changed but not removed, and the button must keep a command, popup or tab.",
+      "permission": "ui.topbar",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Button id.",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Name.",
+            "maxLength": 60
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon: an emoji or a Lucide icon name such as \"chart-line\".",
+            "maxLength": 60
+          },
+          "label": {
+            "description": "Short text after the icon. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Short text after the icon.",
+                "maxLength": 24
+              }
+            ]
+          },
+          "tooltip": {
+            "description": "Hover text. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Hover text.",
+                "maxLength": 300
+              }
+            ]
+          },
+          "side": {
+            "type": "string",
+            "description": "Top bar side.",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "description": "Order within the side.",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "command": {
+            "description": "Command id to run on click. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Command id to run on click.",
+                "maxLength": 160
+              }
+            ]
+          },
+          "popup": {
+            "description": "Popover opened by a click (see topBar.setItem). null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "description": "Popover opened by a click (see topBar.setItem).",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true
+                  }
+                ]
+              }
+            ]
+          },
+          "tab": {
+            "description": "Sidebar tab to show on click. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Sidebar tab to show on click.",
+                "maxLength": 200
+              }
+            ]
+          },
+          "badge": {
+            "description": "Badge text or count. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "description": "Badge text or count.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true
+                  }
+                ]
+              }
+            ]
+          },
+          "tone": {
+            "description": "Badge colour. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Badge colour.",
+                "enum": [
+                  "default",
+                  "muted",
+                  "accent",
+                  "success",
+                  "warning",
+                  "danger"
+                ]
+              }
+            ]
+          },
+          "active": {
+            "description": "Draw the button pressed. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "boolean",
+                "description": "Draw the button pressed."
+              }
+            ]
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "unknown",
+      "example": "await noteral.app.topBar.updateItem({ id: \"sync\", badge: pending || null, tone: \"warning\" });"
+    },
+    {
+      "name": "topBar.removeItem",
+      "summary": "Remove one of your top bar buttons. Built-in items can't be removed; hide them with topBar.setItemLayout.",
+      "permission": "ui.topbar",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Button id."
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
+    },
+    {
+      "name": "topBar.getLayout",
+      "summary": "The top bar layout in effect (per-item side/order/hidden overrides), its style fields, and every item with where it shows now.",
+      "permission": null,
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": "TopBarLayoutInfo"
+    },
+    {
+      "name": "topBar.configure",
+      "summary": "Customize the whole top bar: move any item (built-in or added) between the left, center and right, reorder or hide it, and set its height, background, border, padding, gaps and search width; reset: true restores the default top bar.",
+      "details": "Item keys come from topBar.list (built-ins: builtin:sidebarLeft, builtin:search, builtin:assistant, builtin:sidebarRight; a short id like \"search\" or your own button id also works). Style fields are the \"topbar\" region of layout.setChrome: height (28-80 px), background, border, color (colours: hex, rgb()/hsl(), var(--token), color-mix() or a name), paddingX (0-48), gap (0-32), itemGap (0-24), searchWidth (160-800) and search (\"full\" or \"compact\"); null clears one. Changes merge with the current layout; reset: true clears this target's top bar layout and style first. Plugins write their own layer (applies while they run, so it reverts when the plugin is turned off); the assistant writes its chat layer, or the user's settings with layer: \"base\".",
+      "permission": "ui.topbar",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "object",
+            "description": "Per item: { side?: left|center|right, order? (-1000..1000, lower first), hidden? }, keyed by item key.",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "height": {
+            "description": "Bar height in px (28-80, default 46). A number or \"12px\"; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 12
+              }
+            ]
+          },
+          "background": {
+            "description": "Bar background (default transparent). Hex, rgb()/hsl(), var(--token), color-mix() or a CSS colour name; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              }
+            ]
+          },
+          "border": {
+            "description": "Line under the bar (default none). Hex, rgb()/hsl(), var(--token), color-mix() or a CSS colour name; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              }
+            ]
+          },
+          "color": {
+            "description": "Icon colour of the bar's buttons. Hex, rgb()/hsl(), var(--token), color-mix() or a CSS colour name; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              }
+            ]
+          },
+          "paddingX": {
+            "description": "Left and right padding in px (0-48, default 10). A number or \"12px\"; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 12
+              }
+            ]
+          },
+          "gap": {
+            "description": "Space between the left, center and right groups in px (0-32, default 12). A number or \"12px\"; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 12
+              }
+            ]
+          },
+          "itemGap": {
+            "description": "Space between buttons in a group in px (0-24). A number or \"12px\"; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 12
+              }
+            ]
+          },
+          "searchWidth": {
+            "description": "Widest the center group grows in px (160-800, default 430). A number or \"12px\"; null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string",
+                "maxLength": 12
+              }
+            ]
+          },
+          "search": {
+            "description": "Search box: \"full\" (label and shortcut) or \"compact\" (icon only); null clears it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "full",
+                  "compact"
+                ]
+              }
+            ]
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "Clear this target's top bar layout and style first.",
+            "default": false
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": false
+      },
+      "returns": "TopBarLayoutInfo",
+      "example": "await noteral.app.topBar.configure({ items: { \"builtin:search\": { side: \"left\", order: 5 } }, height: 40, border: \"var(--border)\" });"
+    },
+    {
+      "name": "topBar.setItemLayout",
+      "summary": "Show, hide or move one top bar item (built-in or added): change its side, give it an order, or put it at an index among the visible items of its side.",
+      "details": "`index` (0 = first) renumbers that side's visible items 10, 20, 30… so it lands exactly there; use either index or order.",
+      "permission": "ui.topbar",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "Item key or id (see topBar.list).",
+            "maxLength": 200,
+            "minLength": 1
+          },
+          "side": {
+            "type": "string",
+            "description": "Top bar side.",
+            "enum": [
+              "left",
+              "center",
+              "right"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "description": "Order within the side (lower first).",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "index": {
+            "type": "integer",
+            "description": "Position among the side's visible items, 0 = first.",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "hidden": {
+            "type": "boolean",
+            "description": "Hide it (false shows it again)."
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "TopBarLayoutInfo",
+      "example": "await noteral.app.topBar.setItemLayout({ key: \"builtin:assistant\", side: \"right\", index: 0 });"
+    },
+    {
+      "name": "paneHeader.list",
+      "summary": "List the buttons added to pane headers (by plugins or layers) with their slot, order and owner.",
+      "permission": null,
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": "PaneActionInfo[]"
+    },
+    {
+      "name": "paneHeader.setAction",
+      "summary": "Add or replace a button in every pane header: beside the split and maximize buttons, or at the end of the tab strip after the + button. A click runs a command or opens a popover under it.",
+      "details": "`command` (an app command id, or one of your plugin's commands, which then gets { source: \"paneHeader\", item, anchor, paneId, tabId, pageId? } so you know which pane was clicked) or `popup` (your HTML under the button; its noteral.props.data gets the same paneId, tabId and pageId). slot \"actions\" (default) puts it first in the header's action buttons; \"tabs\" puts it after the + new tab button. panes: \"focused\" shows it only on the focused pane. At most 6 buttons per plugin or layer.",
+      "permission": "ui.panes",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Button id (letters, digits, dots, dashes, underscores).",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Name, shown as the tooltip.",
+            "maxLength": 60,
+            "minLength": 1
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon: an emoji or a Lucide icon name such as \"chart-line\".",
+            "maxLength": 60
+          },
+          "tooltip": {
+            "type": "string",
+            "description": "Longer hover text (defaults to the title).",
+            "maxLength": 300
+          },
+          "slot": {
+            "type": "string",
+            "description": "Where in the pane header: actions (beside split / maximize) or tabs (after the + new tab button).",
+            "enum": [
+              "actions",
+              "tabs"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "description": "Order within the slot (lower first).",
+            "minimum": -1000,
+            "maximum": 1000,
+            "default": 50
+          },
+          "panes": {
+            "type": "string",
+            "description": "Which panes show it.",
+            "enum": [
+              "all",
+              "focused"
+            ],
+            "default": "all"
+          },
+          "command": {
+            "type": "string",
+            "description": "Command id to run on click (see commands.list).",
+            "maxLength": 160
+          },
+          "popup": {
+            "description": "Popover opened by a click, under the button: { html, width?, height?, placement?, bare?, persistent?, data? } (or just the html string).",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            ]
+          },
+          "badge": {
+            "description": "Small pill on the button's corner: a count or short label (max 12 chars).",
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": true
+              }
+            ]
+          },
+          "tone": {
+            "type": "string",
+            "description": "Badge colour.",
+            "enum": [
+              "default",
+              "muted",
+              "accent",
+              "success",
+              "warning",
+              "danger"
+            ]
+          },
+          "active": {
+            "type": "boolean",
+            "description": "Draw the button pressed."
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "icon"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "PaneActionInfo",
+      "example": "await noteral.app.paneHeader.setAction({ id: \"focus\", title: \"Reading mode\", icon: \"book-open\", command: \"toggleReading\" });"
+    },
+    {
+      "name": "paneHeader.updateAction",
+      "summary": "Change some fields of one of your pane header buttons (badge, icon, active, action…) without resending it; null removes a field.",
+      "permission": "ui.panes",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Button id.",
+            "maxLength": 64,
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "description": "Name.",
+            "maxLength": 60
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon: an emoji or a Lucide icon name such as \"chart-line\".",
+            "maxLength": 60
+          },
+          "tooltip": {
+            "description": "Hover text. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Hover text.",
+                "maxLength": 300
+              }
+            ]
+          },
+          "slot": {
+            "type": "string",
+            "description": "Where in the pane header: actions (beside split / maximize) or tabs (after the + new tab button).",
+            "enum": [
+              "actions",
+              "tabs"
+            ]
+          },
+          "order": {
+            "type": "integer",
+            "description": "Order within the slot.",
+            "minimum": -1000,
+            "maximum": 1000
+          },
+          "panes": {
+            "type": "string",
+            "description": "Which panes show it.",
+            "enum": [
+              "all",
+              "focused"
+            ]
+          },
+          "command": {
+            "description": "Command id to run on click. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Command id to run on click.",
+                "maxLength": 160
+              }
+            ]
+          },
+          "popup": {
+            "description": "Popover opened by a click (see paneHeader.setAction). null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "description": "Popover opened by a click (see paneHeader.setAction).",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true
+                  }
+                ]
+              }
+            ]
+          },
+          "badge": {
+            "description": "Badge text or count. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "description": "Badge text or count.",
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {},
+                    "additionalProperties": true
+                  }
+                ]
+              }
+            ]
+          },
+          "tone": {
+            "description": "Badge colour. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Badge colour.",
+                "enum": [
+                  "default",
+                  "muted",
+                  "accent",
+                  "success",
+                  "warning",
+                  "danger"
+                ]
+              }
+            ]
+          },
+          "active": {
+            "description": "Draw the button pressed. null removes it.",
+            "json": true,
+            "anyOf": [
+              {
+                "type": "boolean",
+                "description": "Draw the button pressed."
+              }
+            ]
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "unknown"
+    },
+    {
+      "name": "paneHeader.removeAction",
+      "summary": "Remove one of your pane header buttons.",
+      "permission": "ui.panes",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Button id."
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
+    },
+    {
+      "name": "layout.getChrome",
+      "summary": "The style of the app frame in effect (top bar, pane headers, tabs, sidebars, rail, status bar), what this caller set itself, and every region's fields with their kind, range and current value.",
+      "permission": null,
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": false
+      },
+      "returns": "ChromeInfo"
+    },
+    {
+      "name": "layout.setChrome",
+      "summary": "Style a region of the app frame: heights, widths, padding, gaps, radii and colours of the top bar, pane headers, tabs, sidebars, sidebar headers, rail and status bar, plus switches such as hiding tab icons or close buttons.",
+      "details": "Regions and fields (lengths are px numbers or \"12px\" in the range shown; colours are hex, rgb()/hsl(), var(--token), color-mix() or a CSS colour name; null clears a field):\n- app: background, panelGap (0-24)\n- topbar: height (28-80), background, border, color, paddingX (0-48), gap (0-32), itemGap (0-24), searchWidth (160-800), search (full | compact)\n- paneHeader: height (28-72), background, inactiveBackground, border, paddingX (0-32), gap (0-24), actions (always | hover | hidden)\n- tabs: height (20-48), minWidth (40-300), maxWidth (80-480), radius (0-16), fontSize (9-18), gap (0-16), color, background, hoverBackground, activeColor, activeBackground, activeBorder, indicatorColor, indicator (none | top | bottom), icons (show | hidden), close (auto | always | hidden), newTab (show | hidden)\n- sidebarHeader: height (28-72), background, border\n- leftSidebar: background, border, frame, radius (0-24)\n- rightSidebar: background, border, radius (0-24)\n- rail: width (40-96), background, buttonSize (24-56), gap (0-24), iconColor, activeBackground, activeColor, indicator (show | hidden)\n- statusBar: background, color, border\nThe status bar's height, padding, font size and gap are set with statusBar.configure. Everything is checked before anything is written; unknown fields and values out of range are errors, never raw CSS. Plugins write their own layer (applies while they run, so the frame reverts when the plugin is turned off or removed); the assistant writes its chat layer, or the user's settings with layer: \"base\". replace: true replaces the region's fields instead of merging.",
+      "permission": "appearance",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "Frame region.",
+            "enum": [
+              "app",
+              "topbar",
+              "paneHeader",
+              "tabs",
+              "sidebarHeader",
+              "leftSidebar",
+              "rightSidebar",
+              "rail",
+              "statusBar"
+            ]
+          },
+          "style": {
+            "type": "object",
+            "description": "Fields for that region, e.g. { height: 30, activeBackground: \"var(--accent-soft)\" }.",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "styles": {
+            "type": "object",
+            "description": "Several regions at once: { tabs: { … }, rail: { … } }.",
+            "properties": {},
+            "additionalProperties": true
+          },
+          "replace": {
+            "type": "boolean",
+            "description": "Replace the region's fields instead of merging.",
+            "default": false
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": false
+      },
+      "returns": "ChromeInfo",
+      "example": "await noteral.app.layout.setChrome({ region: \"tabs\", style: { height: 26, radius: 4, indicator: \"bottom\", close: \"always\" } });"
+    },
+    {
+      "name": "layout.resetChrome",
+      "summary": "Clear the chrome styles this caller set: one region, or every region when none is given.",
+      "permission": "appearance",
+      "tier": "app",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "region": {
+            "type": "string",
+            "description": "Frame region.",
+            "enum": [
+              "app",
+              "topbar",
+              "paneHeader",
+              "tabs",
+              "sidebarHeader",
+              "leftSidebar",
+              "rightSidebar",
+              "rail",
+              "statusBar"
+            ]
+          },
+          "layer": {
+            "type": "string",
+            "description": "Customization layer to write to. Assistant: defaults to this chat's layer (so the user can switch it off). Plugins: defaults to the plugin's own layer. \"base\" writes the base look.",
+            "maxLength": 80
+          }
+        },
+        "additionalProperties": false
+      },
+      "returns": "ChromeInfo"
     },
     {
       "name": "menus.list",
@@ -11975,8 +13141,8 @@
     },
     {
       "name": "plugins.edit",
-      "summary": "Change an installed plugin's code or styles by find-and-replace, then test and reinstall it.",
-      "details": "Read it with plugins.getSource (or source.get plugin:<id>) first. The patch version is bumped automatically. Can also update permissions or description. Same test run and health check as plugins.create.",
+      "summary": "Change an installed plugin's code, styles or name by find-and-replace, then test and reinstall it.",
+      "details": "Read it with plugins.getSource (or source.get plugin:<id>) first. The patch version is bumped automatically. Can also update permissions, description or the display name (name; the id never changes). Passing only name renames it in place: no reinstall, no test run, same version. Same test run and health check as plugins.create otherwise. Only plugins made by the assistant or installed from a file can be edited or renamed.",
       "permission": null,
       "tier": "app",
       "callers": [
@@ -12043,6 +13209,11 @@
             "type": "string",
             "description": "New description.",
             "maxLength": 500
+          },
+          "name": {
+            "type": "string",
+            "description": "New display name shown in Plugins (the id stays the same).",
+            "maxLength": 80
           },
           "version": {
             "type": "string",

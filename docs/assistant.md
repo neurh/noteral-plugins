@@ -30,12 +30,20 @@ The three-way switch in the composer decides which tools the model gets. The mod
 | **Edit** | Ask + content: write and restructure pages, insert/replace blocks, create and fill databases, open and close pages | drafting, rewriting, reorganizing |
 | **Creator** | Edit + app: theme tokens, component styles, custom CSS, layout, preferences, commands, workspaces, **create plugins** | making Noteral yours |
 
+### Switching mode from the chat
+
+When you ask for something the current mode can't do, for example "add this to the page" in Ask mode or "make a plugin for it" in Edit mode, the assistant calls `assistant.switchMode({ mode, reason })`. A *Change mode?* card shows its reason and what the new mode allows. **Switch to Edit** (or Creator, or Ask) moves the chat, and the composer's mode switch, to that mode. The new tools are sent from the next step, and the assistant carries on with the task in the same reply. **Stay** (or **Esc**) keeps the mode, and the assistant works within it. A tool refused for the mode tells the model to ask for the switch rather than give up.
+
 ### Approvals
 
 Under *Settings → Behaviour → Ask before*:
 
 - **Destructive actions only** (default): moving pages to the trash, switching or creating workspaces, resetting the appearance, and installing a generated plugin wait for an approval card in the chat.
 - **Every change**: every non-read call waits for approval. *Allow for this chat* skips the question for that tool until you start a new chat. Destructive actions always ask.
+
+### Step limit
+
+A reply may take up to *Max steps* tool-call rounds (default 24). When it reaches that limit and still isn't done, it doesn't stop on its own. A *Keep going?* card asks first. **Continue** allows another *Max steps* rounds. **Don't ask again** keeps going without asking for the rest of the chat. **Stop here** (or **Esc**) ends the reply, and **Retry** or "continue" picks it up later from the last finished step.
 
 Press **Esc** or the stop button to stop at any point. Tools that haven't run are marked as not run, and nothing half-finished is retried.
 
@@ -49,6 +57,7 @@ Work and answer are kept apart:
 - **Thinking.** A live thinking step streams the last lines of the model's reasoning with its own timer. Before the first token there is a small thinking loader.
 - **Answer.** The final text is rendered on its own as Markdown (tables, code, links), below the timeline.
 - **Changes.** If the reply changed anything (pages created, blocks rewritten, styles set, plugins installed), a *Changes* list follows the answer, with links to the pages it touched.
+- **Files.** When you ask for a file (a CSV export, a script, an SVG, a JSON config…), the assistant hands it over with `assistant.showFiles`. Each file is a card under the answer with its type, size, a preview you can expand (text lines, or the image itself), **Copy**, and **Download**, which asks where to save it. Text and binary files (base64) up to 8 MB each, 10 per call.
 - **Sources.** Every web page the assistant searched or read is listed as a source card (pages it actually read come first), with the site and title. Search steps show the hosts as chips.
 
 ### When a request fails
@@ -66,7 +75,7 @@ The assistant changes existing things with small find-and-replace edits instead 
 
 - **Pages**: `pages.edit({ pageId, edits: [{ find, replace, all? }] })`. Only the blocks an edit touches are replaced in an open page; the rest keep their ids, and one undo reverts the edit.
 - **Things it built**: `source.list` lists the HTML/CSS behind sidebar tabs, status widgets, block and page types, Home widgets and views, CSS snippets and component styles. `source.get` reads one (or a line range), and `source.edit` patches it.
-- **Plugins**: `plugins.edit({ id, file: "code" | "styles", edits })` patches a plugin's code, tests it in the sandbox, bumps the patch version and reinstalls it after your approval.
+- **Plugins**: `plugins.edit({ id, file: "code" | "styles", edits })` patches a plugin's code, tests it in the sandbox, bumps the patch version and reinstalls it after your approval. `plugins.edit({ id, name })` renames it (the id and version stay the same; nothing is reinstalled). Only plugins made by the assistant or installed from a file can be edited or renamed.
 
 Each `find` must match once (whitespace differences are tolerated). If any edit misses, nothing changes and the error points at the closest line.
 
@@ -103,15 +112,17 @@ While it writes plugin code, the assistant looks things up with `plugins.docs`: 
 
 When it writes a plugin with `plugins.create`, the assistant first runs it in a throwaway sandbox with `plugins.test`. If it throws or logs errors, the assistant reads the error, fixes the code and tests again. After installing, it checks the plugin's start-up health and reads `plugins.logs` when something fails. You see the name, permissions and size in an approval card. Approving installs it as **Made by assistant**.
 
-### Layers: turning changes on and off
+### Customizations are plugins
 
-Every chat writes its appearance and interface changes into its own **layer** (`chat:<id>`): tokens, component styles, CSS snippets, sidebar tabs, status widgets, block and page types. *Plugins → Created* lists every layer with a summary. From there you can:
+Every chat writes its appearance and interface changes into its own customization (a **layer**, `chat:<id>`): tokens, component styles, CSS snippets, sidebar tabs, status widgets, block and page types. Each one is listed in the plugin manager as a plugin, next to the plugins the assistant wrote, under *Plugins → Installed* (everything) and *Plugins → Created* (what you and the assistant made). A plugin's own appearance layer (`plugin:<id>`) is part of that plugin and is not listed separately. Each customization has the same row and page as a plugin:
 
-- turn a layer (or all of them) off and on without losing it,
-- **Inspect** it: token swatches, each component style and CSS snippet (each can be toggled or removed), and what it added to the interface,
-- copy it as JSON, or remove it.
+- a switch to turn it off and on without losing it,
+- **Rename** (the assistant can rename one too, with `appearance.setLayer({ id, name })`),
+- **Export**, which saves it as a `.json` file. *Install from file* takes that file back (it asks first and replaces a customization with the same id),
+- **What it changes**: token swatches, each component style and CSS snippet (each can be toggled or removed), and what it added to the interface,
+- **Remove**.
 
-Plugins the assistant made are listed on the same tab. `appearance.reset` (always confirmed) clears a layer or everything.
+Plugins have **Export** too. It saves a `.zip` (`<id>-<version>.zip`) that *Install from file* installs again; your saved plugin settings are not included. Plugins the assistant made, or that you installed from a file, can also be renamed. `appearance.reset` (always confirmed) clears a customization or everything.
 
 ## The composer
 
@@ -120,7 +131,7 @@ Plugins the assistant made are listed on the same tab. `appearance.reset` (alway
 - **/ commands**: `/new`, `/retry`, `/compact` (summarise the chat so far, in place), `/model`, `/think <level>`, `/web`, `/history`, `/settings`, `/ask`, `/edit`, `/creator`, and prompt shortcuts such as `/summarize`, `/explain`, `/todos`, `/fix`, `/rewrite`, `/translate <language>`, `/outline`, `/table`, `/theme`, `/plugin`, `/widget`, `/home`.
 - **Model and thinking**: the model button shows just the model name (the provider is in its tooltip and menu). The thinking chip next to it picks a level (Auto, Off, Low, Medium, High, Max) from the ones the model supports. It is sent as adaptive thinking + effort for current Claude models, a thinking budget for older Claude and Gemini 2.5, `thinkingLevel` for Gemini 3, and `reasoning_effort` for OpenAI reasoning models.
 - **Context ring**: shows how much of the model's context window the chat uses, from the provider's own token count plus an estimate for anything added since. Click it for the numbers and a *Compact chat* button.
-- **Questions**: with `ui.ask`, the assistant can stop and ask you to choose between options (or type an answer) inside the chat, and then continue.
+- **Questions**: with `ui.ask`, the assistant can stop and ask you to choose between options (or type an answer) inside the chat, and then continue. For several decisions it sends them together as rounds (`questions`, up to 8). The card steps through them one at a time with a progress indicator, **Back**, **Skip** (this question) and **Skip all**, then sends every answer in one go. The assistant chooses how many rounds to ask.
 
 ## Web search and fetch
 
@@ -137,7 +148,7 @@ Both are free and need no API key:
 | Web access | on | Sends `web.search` / `web.fetch`. |
 | Sub-agents | on | Lets the assistant use `agents.run`. |
 | Run at once | 4 | How many agents and parallel reads run together (1–8). |
-| Max steps | 24 | Tool-call rounds per reply before the assistant pauses and asks you to continue. |
+| Max steps | 24 | Tool-call rounds per reply before the assistant asks whether to keep going (another round of the same size each time you allow it). |
 | Max output tokens | 8192 | Per step. |
 | Temperature | provider default | |
 | Auto-compact | 80% | Summarize older turns when the context is this full (50–95%, or off). |

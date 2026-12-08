@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.3) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.4) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -133,7 +133,7 @@ Rules for agents writing plugins:
 - appearance.removeCss({id, layer?}) → Customizations [appearance] — Remove a CSS snippet.
 - appearance.reset({scope?, layer?}) → Customizations [appearance] — Reset customizations (all, or only tokens, CSS snippets or component styles).
 - appearance.listLayers({}) → LayerInfo[] [appearance] — List customization layers: switchable bundles of looks, sidebar tabs, status widgets, block and page types.
-- appearance.setLayer({id, name?, description?, enabled?}) → LayerInfo [appearance] — Create a layer or change its name, description or on/off state.
+- appearance.setLayer({id, name?, description?, enabled?}) → LayerInfo [appearance] — Create a layer or change its name (rename it), description or on/off state.
 - appearance.setLayerPermissions({id, permissions}) → LayerInfo [appearance] — Set the App API permissions a layer's HTML views (tabs, widgets, blocks, pages) run with.
 - appearance.removeLayer({id}) → void [appearance] — Delete a layer and everything it adds.
 - commands.list({query?}) → CommandInfo[] — List every command in the command palette.
@@ -142,7 +142,7 @@ Rules for agents writing plugins:
 - ui.confirm({title, message?, confirmLabel?, danger?}) → boolean [ui.modal] — Ask the user to confirm something.
 - ui.prompt({title, message?, placeholder?, value?, multiline?}) → string | null [ui.modal] — Ask the user to type a value. Resolves to null when cancelled.
 - ui.pick({title, items}) → string | null [ui.modal] — Ask the user to pick one item from a list. Resolves to the id or null.
-- ui.ask({question, options?, multiple?, allowText?, placeholder?}) → AskResult [ui.modal] — Ask the user a question with choices and/or a free-text answer, and wait for the reply.
+- ui.ask({question?, options?, multiple?, allowText?, placeholder?, questions?}) → AskResult [ui.modal] — Ask the user one question, or several in rounds, with choices and/or a free-text answer, and wait for the reply.
 - ui.menu({items, x?, y?, anchor?, placement?, width?, filter?}) → string | null [ui.modal] — Open a menu (context menu or dropdown) and wait for the choice. Resolves to the chosen item id, or null when dismissed.
 - ui.showModal({html, title?, subtitle?, data?, width?, height?, dismissible?, bare?}) → unknown [ui.modal] — Open a modal dialog that renders your HTML, and wait until it closes. Resolves to the value passed to noteral.close(value) (or noteral.setData), or null when dismissed.
 - ui.popover({html, data?, x?, y?, anchor?, placement?, offset?, width?, height?, maxHeight?, name?, toggle?, bare?, persistent?, escape?}) → unknown [ui.modal] — Open a small floating panel with your HTML next to an element or point; it closes on outside click or Escape. Resolves to the value passed to noteral.close(value), or null.
@@ -183,6 +183,20 @@ Rules for agents writing plugins:
 - rail.getLayout({}) → RailLayoutInfo — The rail layout in effect (per-button group/order/hidden overrides) and every button with where it shows now.
 - rail.configure({items?, reset?, layer?}) → RailLayoutInfo [ui.rail] — Customize the whole rail: move any button (built-in or added) between the top and bottom groups, reorder or hide it; reset: true restores the default rail.
 - rail.setItemLayout({key, group?, order?, index?, hidden?, layer?}) → RailLayoutInfo [ui.rail] — Show, hide or move one rail button (built-in or added): change its group, give it an order, or put it at an index among the visible buttons of its group.
+- topBar.list({}) → TopBarItemInfo[] — List the top bar items (built-in and added by plugins or layers) with where each shows now: side, order, position and whether it is hidden.
+- topBar.setItem({id, title, icon, label?, tooltip?, side?, order?, command?, popup?, tab?, badge?, tone?, active?, layer?}) → TopBarItemInfo [ui.topbar] — Add or replace a button on the top bar: an icon (and optional label) with a tooltip and badge; a click runs a command, opens a popover under it or shows one of your sidebar tabs.
+- topBar.updateItem({id, title?, icon?, label?, tooltip?, side?, order?, command?, popup?, tab?, badge?, tone?, active?, layer?}) → unknown [ui.topbar] — Change some fields of one of your top bar buttons (badge, icon, label, active, action…) without resending it; null removes a field.
+- topBar.removeItem({id, layer?}) → void [ui.topbar] — Remove one of your top bar buttons. Built-in items can't be removed; hide them with topBar.setItemLayout.
+- topBar.getLayout({}) → TopBarLayoutInfo — The top bar layout in effect (per-item side/order/hidden overrides), its style fields, and every item with where it shows now.
+- topBar.configure({items?, height?, background?, border?, color?, paddingX?, gap?, itemGap?, searchWidth?, search?, reset?, layer?}) → TopBarLayoutInfo [ui.topbar] — Customize the whole top bar: move any item (built-in or added) between the left, center and right, reorder or hide it, and set its height, background, border, padding, gaps and search width; reset: true restores the default top bar.
+- topBar.setItemLayout({key, side?, order?, index?, hidden?, layer?}) → TopBarLayoutInfo [ui.topbar] — Show, hide or move one top bar item (built-in or added): change its side, give it an order, or put it at an index among the visible items of its side.
+- paneHeader.list({}) → PaneActionInfo[] — List the buttons added to pane headers (by plugins or layers) with their slot, order and owner.
+- paneHeader.setAction({id, title, icon, tooltip?, slot?, order?, panes?, command?, popup?, badge?, tone?, active?, layer?}) → PaneActionInfo [ui.panes] — Add or replace a button in every pane header: beside the split and maximize buttons, or at the end of the tab strip after the + button. A click runs a command or opens a popover under it.
+- paneHeader.updateAction({id, title?, icon?, tooltip?, slot?, order?, panes?, command?, popup?, badge?, tone?, active?, layer?}) → unknown [ui.panes] — Change some fields of one of your pane header buttons (badge, icon, active, action…) without resending it; null removes a field.
+- paneHeader.removeAction({id, layer?}) → void [ui.panes] — Remove one of your pane header buttons.
+- layout.getChrome({layer?}) → ChromeInfo — The style of the app frame in effect (top bar, pane headers, tabs, sidebars, rail, status bar), what this caller set itself, and every region's fields with their kind, range and current value.
+- layout.setChrome({region?, style?, styles?, replace?, layer?}) → ChromeInfo [appearance] — Style a region of the app frame: heights, widths, padding, gaps, radii and colours of the top bar, pane headers, tabs, sidebars, sidebar headers, rail and status bar, plus switches such as hiding tab icons or close buttons.
+- layout.resetChrome({region?, layer?}) → ChromeInfo [appearance] — Clear the chrome styles this caller set: one region, or every region when none is given.
 - menus.list({menu?}) → MenuItemInfo[] — List custom items in app menus (optionally one menu).
 - menus.addItem({id, menu, title, icon?, command, kinds?, nodeTypes?, blockTypes?, danger?, layer?}) → MenuItemInfo [menus] — Add or update an item in an app menu: the page "…" menu, tree item menu, block menu, sidebar tab menu or status bar menu.
 - menus.removeItem({id, layer?}) → void [menus] — Remove a custom menu item.
@@ -262,6 +276,8 @@ Rules for agents writing plugins:
 - search.read (medium): Run full-text searches across the workspace.
 - ui.status (low): Show text and widgets in the status bar.
 - ui.rail (low): Add buttons to the left rail, and move or hide its buttons.
+- ui.topbar (low): Add buttons to the top bar, and move, hide or restyle its items.
+- ui.panes (low): Add buttons to pane headers and the tab strip.
 - ui.notify (low): Show toast notifications.
 - ui.panel (low): Add tabs to the right sidebar.
 - ui.modal (low): Ask you to confirm, type an answer or pick from a list.

@@ -761,6 +761,91 @@ export interface RailLayoutInfo {
   buttons: RailItemInfo[];
 }
 
+export type TopBarSide = "left" | "center" | "right";
+
+export interface TopBarItemInfo {
+  /** Use this key with topBar.setItemLayout / topBar.configure (built-ins: "builtin:<id>"). */
+  key: string;
+  id: string;
+  title: string;
+  /** Lucide icon name for built-ins; the emoji or icon name given for contributed buttons. */
+  icon: string;
+  /** Where it shows now (after the layout). */
+  side: TopBarSide;
+  order: number;
+  /** Position among the visible items of its side (0-based); -1 when hidden. */
+  index: number;
+  hidden: boolean;
+  builtin: boolean;
+  owner?: ContributionOwnerInfo;
+  /** What a click does on a contributed button. */
+  command?: string;
+  tab?: string;
+  popup?: boolean;
+  label?: string;
+  badge?: string;
+  tooltip?: string;
+  active?: boolean;
+}
+
+export interface TopBarItemLayoutInfo {
+  hidden?: boolean;
+  side?: TopBarSide;
+  order?: number;
+}
+
+export interface TopBarLayoutInfo {
+  /** The saved per-item overrides (the user's own merged over layers'). */
+  items: Record<string, TopBarItemLayoutInfo>;
+  /** Every item with its effective placement: left, then center, then right, then hidden. */
+  buttons: TopBarItemInfo[];
+  /** The top bar's chrome style in effect (height, background…; see layout.getChrome). */
+  style: Record<string, number | string>;
+}
+
+export interface PaneActionInfo {
+  /** Unique across the app, e.g. "plugin:com.acme.x:summarize". */
+  key: string;
+  id: string;
+  title: string;
+  icon: string;
+  /** "actions": beside split / maximize. "tabs": after the + new tab button. */
+  slot: "actions" | "tabs";
+  order: number;
+  /** "focused": only in the focused pane's header. */
+  panes: "all" | "focused";
+  owner: ContributionOwnerInfo;
+  command?: string;
+  popup?: boolean;
+  badge?: string;
+  tooltip?: string;
+  active?: boolean;
+}
+
+/** The chrome regions layout.setChrome styles. */
+export type ChromeRegion = "app" | "topbar" | "paneHeader" | "tabs" | "sidebarHeader" | "leftSidebar" | "rightSidebar" | "rail" | "statusBar";
+
+export interface ChromeFieldInfo {
+  name: string;
+  /** "length" takes pixels (a number or "12px"), "color" a CSS color, "enum" one of `values`. */
+  kind: "length" | "color" | "enum";
+  description: string;
+  min?: number;
+  max?: number;
+  values?: string[];
+  /** The value in effect, when one is set. */
+  value?: number | string;
+}
+
+export interface ChromeInfo {
+  /** The styles in effect per region: the user's own merged over enabled layers' and running plugins'. */
+  styles: Partial<Record<ChromeRegion, Record<string, number | string>>>;
+  /** What the caller's own target holds (the plugin's layer, the assistant layer or the base document). */
+  own: Partial<Record<ChromeRegion, Record<string, number | string>>>;
+  /** Every region and the fields it takes. */
+  regions: Record<ChromeRegion, ChromeFieldInfo[]>;
+}
+
 export interface BlockTypeInfo {
   type: string;
   title: string;
@@ -975,9 +1060,21 @@ export interface HomeWidgetTypeInfo {
 }
 
 export interface AskResult {
-  /** The typed answer, or the chosen labels joined with ", ". */
+  /** The typed answer, or the chosen labels joined with ", ". With `questions`: one "Question: answer" line per round. */
   answer: string;
   choices: string[];
+  /** True when nothing was answered (every round skipped). */
+  cancelled: boolean;
+  /** With `questions`: one answer per question, in order. */
+  answers?: AskRoundResult[];
+}
+
+/** One round of a multi-question ui.ask. */
+export interface AskRoundResult {
+  question: string;
+  answer: string;
+  choices: string[];
+  /** This question was skipped. */
   cancelled: boolean;
 }
 

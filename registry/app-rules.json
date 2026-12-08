@@ -1,6 +1,6 @@
 {
   "note": "Generated from internal/plugins by Noteral's scripts/export-plugin-hub.mjs",
-  "sdkVersion": "2.3.3",
+  "sdkVersion": "2.3.4",
   "permissions": [
     "appearance",
     "assets.read",
@@ -30,9 +30,11 @@
     "ui.notify",
     "ui.overlay",
     "ui.panel",
+    "ui.panes",
     "ui.rail",
     "ui.status",
     "ui.styles",
+    "ui.topbar",
     "workspaces.read",
     "workspaces.write"
   ],

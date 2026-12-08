@@ -91,6 +91,8 @@ Commands added only through `addCommand` don't need a manifest entry. Declaring 
 | `network` | HTTP requests through the app (no localhost or private ranges) | high |
 | `ui.status`, `ui.notify`, `ui.panel`, `ui.modal` | Status items, toasts, panels, confirm/prompt/pick dialogs | low |
 | `ui.rail` | Add buttons to the left rail; move or hide its buttons | low |
+| `ui.topbar` | Add buttons to the top bar; move, hide or restyle its items | low |
+| `ui.panes` | Add buttons to pane headers and the tab strip | low |
 | `ui.styles` | Inject CSS into the app | medium |
 
 The generated [API reference](../sdk/api-reference.md) lists which methods each permission unlocks. Its source of truth is `PERMISSIONS` in `frontend/src/sdk-host/spec.ts`, and the Go validator (`internal/plugins/plugins.go`) mirrors the same list.

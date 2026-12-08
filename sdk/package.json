@@ -1,6 +1,6 @@
 {
   "name": "@noteral/sdk",
-  "version": "2.3.3",
+  "version": "2.3.4",
   "description": "Versioned TypeScript SDK for sandboxed Noteral plugins",
   "type": "module",
   "types": "src/index.ts",

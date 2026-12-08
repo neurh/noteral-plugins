@@ -1,6 +1,6 @@
 # Writing Noteral plugins
 
-Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.3**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
+Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.4**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
 
 - **[Manifest](manifest.md)**: every `manifest.json` field
 - **[Extending the interface](ui.md)**: sidebar tabs, status-bar widgets, custom blocks, custom page types, Home, appearance layers, testing
@@ -303,6 +303,18 @@ await this.app.rail.configure({ reset: true });                         // drop 
 
 Plugin commands run from a rail button get `{ source: "rail", item, anchor }`. Layout changes from a plugin apply while it runs and sit under the user's own layout, which users edit by right-clicking the rail or in Settings → Appearance → Rail. Settings (`builtin:settings`) can't be hidden. `rail.list` and `rail.getLayout` need no permission.
 
+## Top bar, pane headers and frame styles
+
+The same pattern covers the rest of the window frame. With `ui.topbar`, `topBar.setItem` / `updateItem` / `removeItem` add up to 6 buttons to the top bar (left, center or right; a command, popover or sidebar tab on click), and `topBar.setItemLayout` / `configure` move or hide any item, built-in (`builtin:sidebarLeft`, `builtin:search`, `builtin:assistant`, `builtin:sidebarRight`) or added, and set the bar's height, background, border, padding and search width. With `ui.panes`, `paneHeader.setAction` adds buttons to every pane header, beside split/maximize or after the + new tab button; commands get the clicked `paneId`, `tabId` and `pageId`.
+
+With `appearance`, `layout.setChrome({ region, style })` restyles any region (`app`, `topbar`, `paneHeader`, `tabs`, `sidebarHeader`, `leftSidebar`, `rightSidebar`, `rail`, `statusBar`): heights, widths, padding, radii, colours, and switches such as `tabs.close: "always"` or `tabs.icons: "hidden"`. Values are checked lengths, colours and keywords, never raw CSS, and everything reverts when the plugin is disabled. `layout.getChrome()` lists every field with its range. See [Extending the interface](ui.md#top-bar) for examples.
+
+```ts
+await this.app.topBar.setItem({ id: "sync", title: "Sync now", icon: "refresh-cw", command: "sync" });
+await this.app.paneHeader.setAction({ id: "reading", title: "Reading mode", icon: "book-open", command: "toggleReading" });
+await this.app.layout.setChrome({ region: "tabs", style: { height: 26, indicator: "bottom", close: "always" } });
+```
+
 ## Floating overlays
 
 An overlay is an HTML view pinned above the whole app (a HUD, timer, mini player, sticky note or a full-window effect). It doesn't change the layout. It needs the `ui.overlay` permission:
@@ -367,7 +379,7 @@ this.registerPropertyType({
 
 Ask for the smallest set that works. The install screen lists each permission with its risk level, and an update that adds permissions asks again. The full vocabulary is in the [API reference](../sdk/api-reference.md#permissions); the common ones:
 
-- **Low**: `editor.read`, `navigation`, `layout`, `menus`, `canvas`, `ui.status`, `ui.rail`, `ui.notify`, `ui.panel`, `ui.modal`, `settings.read`, `settings.write`, `assets.read`, `assets.write`, `workspaces.read`
+- **Low**: `editor.read`, `navigation`, `layout`, `menus`, `canvas`, `ui.status`, `ui.rail`, `ui.topbar`, `ui.panes`, `ui.notify`, `ui.panel`, `ui.modal`, `settings.read`, `settings.write`, `assets.read`, `assets.write`, `workspaces.read`
 - **Medium**: `editor.write`, `pages.read`, `databases.read`, `search.read`, `ui.styles`, `ui.overlay`, `appearance`, `preferences`, `clipboard`
 - **High**: `pages.write`, `databases.write`, `workspaces.write`, `commands.execute`, `network` (any HTTP request through the app, which can send data off the device), `network.local` (`network` plus localhost and the local network, e.g. Ollama on `http://127.0.0.1:11434`)
 

@@ -7,6 +7,9 @@ SDK 2 lets a plugin add real interface rather than only Markdown panels: right-s
 | Right-sidebar tab | `sidebar.setTab`, `removeTab`, `openTab`, `setLayout`, `moveTab`, `list` | `ui.panel` (layout calls: `layout`) |
 | Status-bar widget | `statusBar.setWidget`, `removeWidget`, `list` | `ui.status` |
 | Rail button | `rail.setItem`, `updateItem`, `removeItem`, `setItemLayout`, `configure`, `getLayout`, `list` | `ui.rail` (`list`/`getLayout`: none) |
+| Top bar | `topBar.setItem`, `updateItem`, `removeItem`, `setItemLayout`, `configure`, `getLayout`, `list` | `ui.topbar` (`list`/`getLayout`: none) |
+| Pane header button | `paneHeader.setAction`, `updateAction`, `removeAction`, `list` | `ui.panes` (`list`: none) |
+| Frame style (chrome) | `layout.setChrome`, `resetChrome`, `getChrome` | `appearance` (`getChrome`: none) |
 | Editor block | `blocks.registerType`, `unregisterType`, `listTypes`, `insert`, `setData` | `blocks` (`insert`/`setData`: `editor.write`) |
 | Page-tree item type | `nodes.registerType`, `unregisterType`, `listTypes`, `create`, `getData`, `setData` | `nodes` (`create`/`setData`: `pages.write`) |
 | Canvas card | `canvas.registerCardType`, `unregisterCardType`, `listCardTypes`, `read`, `addCards`, `updateCard`, `removeCards`, `connect` | `canvas` (`read`: `pages.read`; `listCardTypes`: none) |
@@ -270,13 +273,73 @@ await this.app.rail.configure({ items: { "builtin:browser": { hidden: true } } }
 
 Plugin commands run from a rail button get `{ source: "rail", item, anchor }`. A plugin's layout changes live in its own layer and apply while it runs; the user's own layout always wins. Users right-click any rail button (Move up/down, Move to the other group, Hide, Customize rail…) or use Settings → Appearance → Rail, and Reset puts everything back. Settings can be moved but never hidden, so nobody can lock the user out. `rail.list` shows every button with its group, order, index and whether it is hidden.
 
+## Top bar
+
+The top bar runs across the top of the window. Its built-in items are `builtin:sidebarLeft` (left sidebar toggle), `builtin:search` (the search box), `builtin:assistant` (the AI button, joined to the search box while it directly follows it) and `builtin:sidebarRight` (inspector toggle), on a left, a center and a right side. The window controls and the focus-mode exit button are not items and always show. With `ui.topbar` a plugin can add up to 6 buttons, move or hide any item, and restyle the bar:
+
+```ts
+// a button that runs one of your commands (it gets { source: "topBar", item, anchor }):
+await this.app.topBar.setItem({ id: "sync", title: "Sync now", icon: "refresh-cw", label: "Sync", side: "right", command: "sync" });
+// or one that opens a popover under it, or shows one of your sidebar tabs:
+await this.app.topBar.setItem({ id: "inbox", title: "Inbox", icon: "inbox", side: "left", tab: "inbox", badge: 3, tone: "accent" });
+await this.app.topBar.updateItem({ id: "inbox", badge: null }); // merge a change; null removes a field
+// move or hide any item, built-in or added (index counts the visible items of the side):
+await this.app.topBar.setItemLayout({ key: "builtin:assistant", side: "right", index: 0 });
+// several items and the bar's look in one call:
+await this.app.topBar.configure({
+  items: { "builtin:search": { side: "left", order: 15 }, "builtin:sidebarRight": { hidden: true } },
+  height: 38, background: "var(--bg-raised)", border: "var(--border)", search: "compact",
+});
+await this.app.topBar.configure({ reset: true }); // back to the default top bar
+```
+
+`configure` takes the style fields of the `topbar` chrome region (below) next to `items`. Users right-click the top bar for Move left/right, Move to, Hide, the hidden items and Reset top bar.
+
+## Pane header buttons
+
+Every pane has a header: its tab strip, then the split, maximize and ⌄ menu buttons. With `ui.panes` a plugin can add up to 6 buttons there, either beside the action buttons (`slot: "actions"`, the default) or at the end of the tab strip after the + button (`slot: "tabs"`):
+
+```ts
+await this.app.paneHeader.setAction({ id: "reading", title: "Reading mode", icon: "book-open", command: "toggleReading" });
+await this.app.paneHeader.setAction({ id: "stats", title: "Page stats", icon: "chart-bar", slot: "tabs", panes: "focused", popup: { html: "…", width: 260 } });
+await this.app.paneHeader.updateAction({ id: "reading", active: true });
+```
+
+A command gets `{ source: "paneHeader", item, anchor, paneId, tabId, pageId? }`, and a popover's `noteral.props.data` gets the same `paneId`, `tabId` and `pageId`, so you know which pane was clicked. `panes: "focused"` shows the button only on the focused pane.
+
+## Frame styles (chrome)
+
+Every part of the app frame can be restyled from CSS variables through one method, `layout.setChrome({ region, style })`. Values are checked: lengths are px numbers (or `"12px"`) within a range, colours are hex, `rgb()`/`hsl()`, `var(--token)`, `color-mix()` or a CSS colour name, and switches take one of a few words. Unknown fields or values out of range are errors; nothing is written as raw CSS.
+
+| Region | Fields |
+| --- | --- |
+| `app` | `background`, `panelGap` (0-24) |
+| `topbar` | `height` (28-80), `background`, `border`, `color`, `paddingX` (0-48), `gap` (0-32), `itemGap` (0-24), `searchWidth` (160-800), `search` (`full` \| `compact`) |
+| `paneHeader` | `height` (28-72), `background`, `inactiveBackground`, `border`, `paddingX` (0-32), `gap` (0-24), `actions` (`always` \| `hover` \| `hidden`) |
+| `tabs` | `height` (20-48), `minWidth`, `maxWidth`, `radius` (0-16), `fontSize` (9-18), `gap`, `color`, `background`, `hoverBackground`, `activeColor`, `activeBackground`, `activeBorder`, `indicatorColor`, `indicator` (`none` \| `top` \| `bottom`), `icons` (`show` \| `hidden`), `close` (`auto` \| `always` \| `hidden`), `newTab` (`show` \| `hidden`) |
+| `sidebarHeader` | `height` (28-72), `background`, `border` |
+| `leftSidebar` | `background`, `border`, `frame`, `radius` (0-24) |
+| `rightSidebar` | `background`, `border`, `radius` (0-24) |
+| `rail` | `width` (40-96), `background`, `buttonSize` (24-56), `gap` (0-24), `iconColor`, `activeBackground`, `activeColor`, `indicator` (`show` \| `hidden`) |
+| `statusBar` | `background`, `color`, `border` (height, padding, font size and gap: `statusBar.configure`) |
+
+```ts
+await this.app.layout.setChrome({ region: "tabs", style: { height: 26, radius: 4, indicator: "bottom", close: "always", icons: "hidden" } });
+await this.app.layout.setChrome({ styles: { rail: { width: 48, buttonSize: 32 }, paneHeader: { height: 38, actions: "hover" } } });
+await this.app.layout.setChrome({ region: "tabs", style: { radius: null } }); // null clears a field
+await this.app.layout.resetChrome({ region: "tabs" }); // or resetChrome() for every region
+const { styles, own, regions } = await this.app.layout.getChrome(); // in effect, yours, and every field with its range
+```
+
+Like other appearance changes, a plugin's frame styles live in its own layer: they apply while it runs and revert as soon as it is disabled or uninstalled. The assistant writes its chat layer (or the user's settings with `layer: "base"`). `replace: true` replaces a region's fields instead of merging them.
+
 ## Home
 
 Home views are grids of widgets on a background. With `home`, a plugin can create a view (`createView`), change its layout (`updateView`, including view-level `css`), set the background (presets, a solid color or a gradient), and add widgets. Widget types include notes, clocks, quick links, pages and an `html` widget, which is a view like the ones above and can persist its data. `home.widgetTypes()` lists them all.
 
 ## Appearance layers
 
-Style changes are stored as **layers**, which the user can inspect, turn off or remove under *Plugins → Created*. A plugin's tokens, component styles and CSS go into its own layer, `plugin:<id>`, which is removed when the plugin is uninstalled.
+Style changes are stored as **layers**. The user sees each one as a customization in the plugin manager (*Plugins → Installed* and *Plugins → Created*), where it can be inspected, turned off, renamed, exported or removed. A plugin's tokens, component styles and CSS go into its own layer, `plugin:<id>`, which is removed when the plugin is uninstalled.
 
 ```ts
 await this.app.appearance.setTokens({ light: { accent: "#2f6f5e" }, dark: { accent: "#7cc4ae" } });
