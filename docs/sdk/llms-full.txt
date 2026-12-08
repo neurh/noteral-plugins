@@ -1495,7 +1495,7 @@ Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, 
 - Data: `csv2json`, `json2csv`, `json` (pretty-print or pick a path), `base64`, `xxd`, `sha256sum`, `md5sum`
 - `help` lists them all with their options.
 
-Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work. Output is capped at 48 KB per command, and a command stops after two minutes. Limits per chat: 100 MB per file, 1 GB in all, 10,000 files and folders. When a limit is hit, the error says which one, so the assistant can clean up and continue.
+Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work. Output is capped at 48 KB per command, and a command stops after two minutes. A single file can be up to 100 MB, and a chat can hold up to 10,000 files and folders; there is no limit on the folder's total size. When a limit is hit, the error says which one, so the assistant can clean up and continue.
 
 Sandbox tools are offered in every mode and need no approval, since they can only touch this chat's folder. They appear in the reply's timeline as terminal steps with the command and its output.
 
@@ -1503,7 +1503,7 @@ Sandbox tools are offered in every mode and need no approval, since they can onl
 
 **Downloads.** **Download** opens the save dialog in your Downloads folder (on Linux, the `XDG_DOWNLOAD_DIR` from `~/.config/user-dirs.dirs` when it is set). After saving, the card shows where the file went and **Show in folder**.
 
-**The file viewer.** The folder button in the panel header (with a file count) and the open button on every card open the viewer: the sandbox as a tree on the left (the reply's inline files on top), tabs for up to 12 open files, and a terminal at the bottom where you can run the same commands yourself (↑/↓ history, Ctrl+C to stop, Ctrl+L to clear). It previews:
+**The file viewer.** The folder button in the panel header (with a file count) and the open button on every card open the viewer: the sandbox as a tree on the left (the reply's inline files on top) and tabs for up to 12 open files. Only the assistant runs commands; the viewer is for looking at, adding, downloading and deleting files. It previews:
 
 - text and code with line numbers and syntax highlighting; Markdown rendered or as source
 - images and SVG (fit or actual size), PDF, audio and video
