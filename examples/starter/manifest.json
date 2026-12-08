@@ -9,6 +9,10 @@
   "repo": "your-name/noteral-starter",
   "entry": "main.js",
   "permissions": ["editor.read", "ui.status", "ui.panel", "ui.notify"],
+  "categories": ["developer"],
+  "keywords": ["example", "template", "sdk"],
+  "icon": "rocket",
+  "color": "#7c5cff",
   "contributes": {
     "statusItems": [{ "id": "blocks", "label": "Blocks" }],
     "panels": [{ "id": "hello", "title": "Starter" }]

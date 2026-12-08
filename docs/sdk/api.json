@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "2.3.4",
+  "sdkVersion": "2.3.5",
   "generatedFrom": "frontend/src/sdk-host/spec.ts",
   "tiers": {
     "read": "Ask mode and up",
@@ -5576,7 +5576,7 @@
                 },
                 "type": {
                   "type": "string",
-                  "description": "Control.",
+                  "description": "Control: toggle, text, textarea, number, slider, select, color, secret (masked; kept out of exported settings; no default), multiselect (string[] of option values), list (string[] the user edits), keybinding (a shortcut such as \"Mod+Shift+K\"), date (YYYY-MM-DD).",
                   "enum": [
                     "toggle",
                     "text",
@@ -5584,7 +5584,12 @@
                     "number",
                     "slider",
                     "select",
-                    "color"
+                    "color",
+                    "secret",
+                    "multiselect",
+                    "list",
+                    "keybinding",
+                    "date"
                   ]
                 },
                 "label": {
@@ -5634,7 +5639,7 @@
                 },
                 "options": {
                   "type": "array",
-                  "description": "Choices (select).",
+                  "description": "Choices (select, multiselect).",
                   "items": {
                     "type": "object",
                     "properties": {
@@ -5667,6 +5672,12 @@
                 "step": {
                   "type": "number",
                   "description": "Step (number, slider)."
+                },
+                "maxItems": {
+                  "type": "integer",
+                  "description": "Most entries (list, multiselect). Default 50.",
+                  "minimum": 1,
+                  "maximum": 500
                 }
               },
               "required": [
@@ -6114,7 +6125,7 @@
     },
     {
       "name": "appearance.setLayer",
-      "summary": "Create a layer or change its name (rename it), description or on/off state.",
+      "summary": "Create a layer or change its name (rename it), description, on/off state, or how it shows in Plugins (icon, color, categories).",
       "permission": "appearance",
       "tier": "app",
       "callers": [
@@ -6144,6 +6155,40 @@
           "enabled": {
             "type": "boolean",
             "description": "On or off."
+          },
+          "icon": {
+            "type": "string",
+            "description": "Icon in Plugins: a Lucide name such as \"palette\" or \"emoji:🎨\". \"\" restores the default.",
+            "maxLength": 64
+          },
+          "color": {
+            "type": "string",
+            "description": "Icon tile colour, #rrggbb. \"\" uses the app accent.",
+            "maxLength": 7
+          },
+          "categories": {
+            "type": "array",
+            "description": "Up to 3 Plugins categories. [] lets Plugins place it by what it changes.",
+            "items": {
+              "type": "string",
+              "description": "Category.",
+              "enum": [
+                "appearance",
+                "templates",
+                "editor",
+                "views",
+                "databases",
+                "home",
+                "panels",
+                "navigation",
+                "productivity",
+                "ai",
+                "integrations",
+                "import-export",
+                "developer"
+              ]
+            },
+            "maxItems": 3
           }
         },
         "required": [
@@ -13141,8 +13186,8 @@
     },
     {
       "name": "plugins.edit",
-      "summary": "Change an installed plugin's code, styles or name by find-and-replace, then test and reinstall it.",
-      "details": "Read it with plugins.getSource (or source.get plugin:<id>) first. The patch version is bumped automatically. Can also update permissions, description or the display name (name; the id never changes). Passing only name renames it in place: no reinstall, no test run, same version. Same test run and health check as plugins.create otherwise. Only plugins made by the assistant or installed from a file can be edited or renamed.",
+      "summary": "Change an installed plugin's code, styles or details by find-and-replace, then test and reinstall it.",
+      "details": "Read it with plugins.getSource (or source.get plugin:<id>) first. The patch version is bumped automatically. Can also update permissions, description, and how it shows in Plugins: the display name (name; the id never changes), categories, icon, color and keywords. Passing only those listing details saves them in place: no reinstall, no test run, same version. Same test run and health check as plugins.create otherwise. Only plugins made by the assistant or installed from a file can be edited.",
       "permission": null,
       "tier": "app",
       "callers": [
@@ -13214,6 +13259,50 @@
             "type": "string",
             "description": "New display name shown in Plugins (the id stays the same).",
             "maxLength": 80
+          },
+          "categories": {
+            "type": "array",
+            "description": "Replace its categories in Plugins (up to 3; [] clears them).",
+            "items": {
+              "type": "string",
+              "description": "Category.",
+              "enum": [
+                "appearance",
+                "templates",
+                "editor",
+                "views",
+                "databases",
+                "home",
+                "panels",
+                "navigation",
+                "productivity",
+                "ai",
+                "integrations",
+                "import-export",
+                "developer"
+              ]
+            },
+            "maxItems": 3
+          },
+          "icon": {
+            "type": "string",
+            "description": "Its icon in Plugins: a lucide icon name (e.g. \"timer\") or \"emoji:⏱️\"; \"\" restores the default.",
+            "maxLength": 64
+          },
+          "color": {
+            "type": "string",
+            "description": "Accent colour of its icon as #rrggbb; \"\" restores the app accent.",
+            "maxLength": 7
+          },
+          "keywords": {
+            "type": "array",
+            "description": "Replace its search keywords (lowercase, up to 12, each ≤ 32 characters).",
+            "items": {
+              "type": "string",
+              "description": "Keyword.",
+              "maxLength": 32
+            },
+            "maxItems": 12
           },
           "version": {
             "type": "string",
@@ -13344,6 +13433,50 @@
                   "additionalProperties": false
                 },
                 "maxItems": 5
+              },
+              "categories": {
+                "type": "array",
+                "description": "Where it is listed in Plugins (up to 3).",
+                "items": {
+                  "type": "string",
+                  "description": "Category.",
+                  "enum": [
+                    "appearance",
+                    "templates",
+                    "editor",
+                    "views",
+                    "databases",
+                    "home",
+                    "panels",
+                    "navigation",
+                    "productivity",
+                    "ai",
+                    "integrations",
+                    "import-export",
+                    "developer"
+                  ]
+                },
+                "maxItems": 3
+              },
+              "icon": {
+                "type": "string",
+                "description": "Its icon in Plugins: a lucide icon name (e.g. \"timer\") or \"emoji:⏱️\".",
+                "maxLength": 64
+              },
+              "color": {
+                "type": "string",
+                "description": "Accent colour of its icon, #rrggbb.",
+                "maxLength": 7
+              },
+              "keywords": {
+                "type": "array",
+                "description": "Search keywords (lowercase).",
+                "items": {
+                  "type": "string",
+                  "description": "Keyword.",
+                  "maxLength": 32
+                },
+                "maxItems": 12
               }
             },
             "required": [

@@ -7,6 +7,10 @@
   "author": "Noteral",
   "entry": "main.js",
   "permissions": ["canvas"],
+  "categories": ["views"],
+  "keywords": ["canvas", "counter", "card"],
+  "icon": "hash",
+  "color": "#c68d4d",
   "contributes": {
     "commands": [
       {

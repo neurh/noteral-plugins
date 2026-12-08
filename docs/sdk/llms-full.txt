@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.4) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.5) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -133,7 +133,7 @@ Rules for agents writing plugins:
 - appearance.removeCss({id, layer?}) → Customizations [appearance] — Remove a CSS snippet.
 - appearance.reset({scope?, layer?}) → Customizations [appearance] — Reset customizations (all, or only tokens, CSS snippets or component styles).
 - appearance.listLayers({}) → LayerInfo[] [appearance] — List customization layers: switchable bundles of looks, sidebar tabs, status widgets, block and page types.
-- appearance.setLayer({id, name?, description?, enabled?}) → LayerInfo [appearance] — Create a layer or change its name (rename it), description or on/off state.
+- appearance.setLayer({id, name?, description?, enabled?, icon?, color?, categories?}) → LayerInfo [appearance] — Create a layer or change its name (rename it), description, on/off state, or how it shows in Plugins (icon, color, categories).
 - appearance.setLayerPermissions({id, permissions}) → LayerInfo [appearance] — Set the App API permissions a layer's HTML views (tabs, widgets, blocks, pages) run with.
 - appearance.removeLayer({id}) → void [appearance] — Delete a layer and everything it adds.
 - commands.list({query?}) → CommandInfo[] — List every command in the command palette.
@@ -308,7 +308,7 @@ Rules for agents writing plugins:
 <!-- docs/plugins/README.md -->
 # Writing Noteral plugins
 
-Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.4**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
+Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.5**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
 
 - **[Manifest](manifest.md)**: every `manifest.json` field
 - **[Extending the interface](ui.md)**: sidebar tabs, status-bar widgets, custom blocks, custom page types, Home, appearance layers, testing
@@ -729,6 +729,11 @@ Every plugin ships a `manifest.json` next to its entry file. Noteral validates i
   "repo": "ada/noteral-reading-time",
   "entry": "main.js",
   "permissions": ["editor.read", "ui.status", "settings.read", "settings.write"],
+  "categories": ["productivity", "editor"],
+  "keywords": ["reading", "words", "time"],
+  "icon": "icon.png",
+  "color": "#2f8f6b",
+  "screenshots": ["screenshot-1.png"],
   "contributes": {
     "commands": [{ "id": "set-speed", "title": "Reading time: set reading speed", "keywords": "wpm words", "shortcut": "Mod+Alt+R" }],
     "statusItems": [{ "id": "reading-time", "label": "Reading time" }],
@@ -752,6 +757,21 @@ Every plugin ships a `manifest.json` next to its entry file. Noteral validates i
 | `entry` | yes | The bundled script, normally `main.js`. One file; no imports at runtime. |
 | `permissions` | yes | Array from the vocabulary below. Use `[]` when you need none. Unknown names are rejected. |
 | `contributes` | no | Static UI surfaces, listed on the review screen (see below). |
+| `categories` | no | Up to 3 of the store's categories (below), lowercase, no duplicates. Plugins → Community and Installed filter by them. Without any, the app guesses from the permissions, contributions and description. |
+| `keywords` | no | Up to 12 search words, each at most 32 characters. Lowercased and deduplicated. |
+| `icon` | no | The plugin's icon in Plugins: a [Lucide](https://lucide.dev/icons) name (`"timer"`, lowercase with dashes, ≤ 64 characters), an emoji (`"emoji:⏱️"`) or an image in the bundle (`"icon.png"`: png, jpg, webp, gif or svg, ≤ 3 MB; square, 128 px or more, looks best). |
+| `color` | no | Hex colour `#rrggbb` for the icon tile. Without it the tile follows the app's accent. |
+| `banner` | no | A wide image in the bundle (about 4:1) shown at the top of the plugin's page. |
+| `screenshots` | no | Up to 8 images in the bundle, shown in a gallery that opens full window. |
+| `worksWith` | no | Up to 8 ids of other plugins that pair well with this one. The plugin's page links to them (installed or in Community). |
+
+### Categories
+
+`appearance` (Themes & appearance) · `templates` (Templates) · `editor` (Blocks & editor) · `views` (Pages & views) · `databases` (Databases) · `home` (Widgets & Home) · `panels` (Sidebar & panels) · `navigation` (Navigation & search) · `productivity` (Productivity) · `ai` (AI) · `integrations` (Integrations & sync) · `import-export` (Import & export) · `developer` (Developer tools).
+
+### Images
+
+`icon`, `banner` and `screenshots` are paths relative to the manifest: no leading `/`, no `..`, no hidden files, at most 200 characters, and the file's content must really be the image its extension says (SVGs must contain `<svg`). Keep them at the top level: `noteral-plugin release` and the release workflow upload top-level images as release assets, and the app downloads them with the plugin. For a plugin that isn't installed yet, the store loads images from the latest release first and the repository's default branch second, so images in a folder also work while the repository is public. The app checks the type and size and caches them; plugins never load remote images themselves.
 
 Older plugins may ship `plugin.json` instead of `manifest.json`. It is still read, but new plugins should use `manifest.json`.
 
@@ -763,7 +783,7 @@ Older plugins may ship `plugin.json` instead of `manifest.json`. It is still rea
 | `statusItems` | `id`, `label`, `description?` | Space in the status bar, filled with `this.setStatus(id, text)`. |
 | `panels` | `id`, `title`, `description?` | A right-sidebar panel, filled with `this.setPanel(id, { markdown, actions })`. |
 | `menus` | `id`, `menu` (`page` · `tree` · `block` · `tab` · `status`), `title`, `command`, `icon?`, `kinds?`, `nodeTypes?`, `blockTypes?`, `danger?` | An item in an app menu. Choosing it runs the plugin's `command` and passes it a `MenuContext` (see [ui.md](ui.md#menu-items)). Needs `menus`. |
-| `settings` | `key`, `type` (`toggle` · `text` · `textarea` · `number` · `slider` · `select` · `color`), `label`, `description?`, `section?`, `placeholder?`, `default?`, `options?` (select), `min?` / `max?` / `step?` | Fields on the plugin's **Options** screen. Read them with `this.getOptions()`. |
+| `settings` | `key`, `type` (`toggle` · `text` · `textarea` · `number` · `slider` · `select` · `color` · `secret` · `multiselect` · `list` · `keybinding` · `date`), `label`, `description?`, `section?`, `placeholder?`, `default?`, `options?` (select, multiselect), `min?` / `max?` / `step?`, `maxItems?` (list, multiselect; 1–500) | Fields on the plugin's **Options** screen. Read them with `this.getOptions()`. |
 
 Commands added only through `addCommand` don't need a manifest entry. Declaring them is still nice, because users see them before they install.
 
@@ -820,6 +840,7 @@ A release (or a zip for *Install from file*) contains:
 | `manifest.json` | yes | 256 KB |
 | the `entry` file (`main.js`) | yes | 2 MB |
 | `styles.css` | no | 512 KB; loaded with the plugin, removed on unload |
+| `icon`, `banner`, `screenshots` images | no | 3 MB each, 12 MB together; see [Images](#images) |
 
 A zip for *Install from file* may hold at most 400 files and 20 MB, and each file at most 5 MB.
 
@@ -1069,7 +1090,24 @@ this.onOptionsChange((next, changed) => {
 });
 ```
 
-Field types are `toggle`, `text`, `textarea`, `number`, `slider` (`min`/`max`/`step`), `select` (`options: [{ value, label }]`) and `color`. Values are saved with the plugin's data, coerced to the field's type, and missing values fall back to `default`. Each change raises the `settings:changed` event. `getOptions` needs `settings.read`.
+Field types:
+
+| Type | Value | Notes |
+| --- | --- | --- |
+| `toggle` | boolean | |
+| `text`, `textarea` | string | `placeholder` |
+| `number`, `slider` | number | `min` / `max` / `step` |
+| `select` | string | `options: [{ value, label }]` |
+| `multiselect` | string[] | `options`, `maxItems`; the default must use option values |
+| `list` | string[] | the user adds, removes and reorders entries; `maxItems` (default 50) |
+| `color` | `#rrggbb` | |
+| `secret` | string | masked with a show button, never exported, no `default` (API keys, tokens) |
+| `keybinding` | string | records a shortcut such as `"Mod+Shift+K"` (≤ 40 characters) |
+| `date` | `YYYY-MM-DD` | |
+
+Values are saved with the plugin's data, coerced to the field's type, and missing values fall back to `default`. Each change raises the `settings:changed` event. `getOptions` needs `settings.read`.
+
+Users reach the fields from the gear on the plugin's row, its page in Plugins, the command palette (*Configure &lt;plugin&gt;*) and `this.app.settings.openOptions()`. With more than a few fields the screen gets a search box. Its footer resets everything to the defaults and exports or imports the values as a JSON file (secrets stay out of the file).
 
 ## Status-bar widgets
 
@@ -1216,7 +1254,7 @@ await db.addRow({ Name: "New", Status: "Todo" });
 Community plugins live on GitHub, with nothing to host and no Noteral account:
 
 - **Your repo** holds the code. Each version is a **GitHub Release** with `manifest.json` and `main.js` (and optionally `styles.css`) attached as assets.
-- **The registry** is [`registry/community-plugins.json`](../../registry/community-plugins.json) in the public plugin hub, [neurh/noteral-plugins](https://github.com/neurh/noteral-plugins). It's a list of `{ id, name, author, description, repo, tags }`. You get listed through a pull request once. After that, every new release reaches users as an update.
+- **The registry** is [`registry/community-plugins.json`](../../registry/community-plugins.json) in the public plugin hub, [neurh/noteral-plugins](https://github.com/neurh/noteral-plugins). It's a list of `{ id, name, author, description, repo, tags, categories, keywords, icon, color, featured }`. You get listed through a pull request once. After that, every new release reaches users as an update.
 
 The `noteral-plugin` CLI does the whole thing through the [GitHub CLI](https://cli.github.com). It's one file with no dependencies, and every plugin repo keeps a copy in `scripts/noteral-plugin.mjs`.
 
@@ -1305,7 +1343,7 @@ npm run submit -- --tags writing,stats
 `submit`:
 
 1. Reads your repo's **latest release** the way the app does: manifest asset, entry asset, sizes, matching `repo` and `id`. It stops if the release can't be installed.
-2. Builds your registry entry from the released `manifest.json`, then checks for id and repo conflicts with plugins that are already listed.
+2. Builds your registry entry from the released `manifest.json` (its `categories`, `keywords`, `icon` and `color` included), then checks for id and repo conflicts with plugins that are already listed.
 3. Forks `neurh/noteral-plugins` to your account if you can't push to it. It reuses an existing fork without touching your other branches.
 4. Commits the one-entry change to a `plugin/<id>` branch through the GitHub API, so no clone is needed, and opens the pull request with your permissions and a checklist. If that pull request is already open, it updates it.
 
@@ -1335,7 +1373,8 @@ Run `npm run release` again. That's all: no pull request.
 - An update that **adds permissions** marks them *new*, and the user must approve them again. An update with the same permissions installs in one click.
 - Saved data (`saveData`) survives updates. Changing `id` creates a different plugin, so don't.
 - Set `minAppVersion` when you start using a newer API. Older apps then show "requires Noteral x.y.z" instead of installing something that fails.
-- Changing the name, description or tags in the store means running `npm run submit` again, which opens an update pull request.
+- Changing the name, description, tags, categories, keywords, icon or colour in the store means running `npm run submit` again, which opens an update pull request. Banner and screenshots come from each release, so a new release updates them.
+- `featured` is set by registry maintainers only. Featured plugins head the Community tab; `submit` keeps the flag when it updates an entry.
 
 ## What the checks enforce
 
@@ -1349,7 +1388,8 @@ The CLI, the registry bot and the app share these rules. `sdk/cli/noteral-plugin
 | `permissions` | from the [list](manifest.md#permissions), no duplicates |
 | assets | `manifest.json` ≤ 256 KB, entry (top-level, default `main.js`) ≤ 2 MB, `styles.css` ≤ 512 KB |
 | repo | public, and the same as the manifest's `repo`; one plugin per repo |
-| registry entry | only `id, name, author, description, repo, tags`; ≤ 8 tags |
+| listing | ≤ 3 known `categories`, ≤ 12 `keywords` (≤ 32 chars), `icon` a Lucide name, `emoji:…` or bundle image, `color` `#rrggbb`, `banner` and ≤ 8 `screenshots` bundle images (≤ 3 MB each), ≤ 8 `worksWith` ids; see [manifest.json](manifest.md#fields) |
+| registry entry | only `id, name, author, description, repo, tags, categories, keywords, icon, color, featured`; ≤ 8 tags. Invalid listing fields are dropped by the app rather than hiding the plugin. |
 
 The bot also flags things for the human reviewer: minified or obfuscated code, `eval`, long embedded base64, network calls without the `network` permission (or the reverse), a repo owned by someone other than the pull request's author, and a missing license. It records the entry file's SHA-256 in its comment.
 
@@ -1435,13 +1475,44 @@ Work and answer are kept apart:
 - **Thinking.** A live thinking step streams the last lines of the model's reasoning with its own timer. Before the first token there is a small thinking loader.
 - **Answer.** The final text is rendered on its own as Markdown (tables, code, links), below the timeline.
 - **Changes.** If the reply changed anything (pages created, blocks rewritten, styles set, plugins installed), a *Changes* list follows the answer, with links to the pages it touched.
-- **Files.** When you ask for a file (a CSV export, a script, an SVG, a JSON config…), the assistant hands it over with `assistant.showFiles`. Each file is a card under the answer with its type, size, a preview you can expand (text lines, or the image itself), **Copy**, and **Download**, which asks where to save it. Text and binary files (base64) up to 8 MB each, 10 per call.
+- **Files.** When you ask for a file (a CSV export, a script, an SVG, a zip…), the assistant hands it over with `assistant.showFiles`, and each file appears as a card under the answer: type, size, a short peek for text and images, an **open** button and **Download**. Several files form one group with **Download all as zip**. See [Files and the sandbox](#files-and-the-sandbox).
 - **Sources.** Every web page the assistant searched or read is listed as a source card (pages it actually read come first), with the site and title. Search steps show the hosts as chips.
 
 ### When a request fails
 
 - **Automatic retry.** If a stream fails for a passing reason (connection lost or timed out, provider rate-limited, overloaded or returning a 5xx, or a stream that ends empty), the same request is sent again after *Seconds between retries*, up to *Retry failed requests* times. The reply shows the countdown ("Connection lost — retrying in 8s (retry 1 of 3)") with **Retry now**; **Stop** cancels the wait. Stopping, bad requests (400/401/403/404, invalid keys, context too long, blocked content) and the output limit are never retried. Sub-agents and compaction summaries retry the same way.
 - **Retry.** When a reply failed or was stopped after finishing some steps, **Retry** continues from the last step: finished tool calls and the text and thinking before them are kept, the failed step (and any calls that never ran) is dropped, and the model picks up from there. **Start over** (or **Regenerate**, when there is nothing to keep) runs the reply again from your message. `/retry` continues when it can.
+
+## Files and the sandbox
+
+Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, where the assistant can make, unpack and convert files without touching your notes or anything else on your computer. It is deleted with the chat. Files you attach to a message are copied into `uploads/` there, so "unzip the file I attached" or "turn this CSV into JSON" works directly.
+
+**Commands.** `sandbox.run({ command, stdin? })` runs a command line in the sandbox, and `sandbox.write({ path, content, encoding? })` writes a file (text, or base64 for binary). The commands are built into Noteral, not your system shell: no program on your computer is started, and a path can never leave the folder (absolute paths, `..`, and links that point outside are refused, and archives can't unpack outside it). They work the same on Linux, macOS and Windows:
+
+- Files: `ls`, `tree`, `find`, `stat`, `du`, `file`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `cd`, `pwd`
+- Text: `cat`, `read` (line ranges), `head`, `tail`, `wc`, `grep`, `sort`, `uniq`, `cut`, `tr`, `replace`, `diff`, `echo`, `seq`, `write`, `append`, `tee`
+- Archives: `zip`, `unzip` (`-l` to list), `tar` (`-c`/`-x`/`-t`, `-z` for gzip), `gzip`, `gunzip`
+- Data: `csv2json`, `json2csv`, `json` (pretty-print or pick a path), `base64`, `xxd`, `sha256sum`, `md5sum`
+- `help` lists them all with their options.
+
+Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work. Output is capped at 48 KB per command, and a command stops after two minutes. Limits per chat: 100 MB per file, 1 GB in all, 10,000 files and folders. When a limit is hit, the error says which one, so the assistant can clean up and continue.
+
+Sandbox tools are offered in every mode and need no approval, since they can only touch this chat's folder. They appear in the reply's timeline as terminal steps with the command and its output.
+
+**Handing files over.** `assistant.showFiles` takes either inline files (`{ name, content, encoding, mimeType, description }`, up to 8 MB each) or sandbox paths (`{ path, description }`, any size within the limits; a folder is handed over as a zip). Up to 10 files per call.
+
+**Downloads.** **Download** opens the save dialog in your Downloads folder (on Linux, the `XDG_DOWNLOAD_DIR` from `~/.config/user-dirs.dirs` when it is set). After saving, the card shows where the file went and **Show in folder**.
+
+**The file viewer.** The folder button in the panel header (with a file count) and the open button on every card open the viewer: the sandbox as a tree on the left (the reply's inline files on top), tabs for up to 12 open files, and a terminal at the bottom where you can run the same commands yourself (↑/↓ history, Ctrl+C to stop, Ctrl+L to clear). It previews:
+
+- text and code with line numbers and syntax highlighting; Markdown rendered or as source
+- images and SVG (fit or actual size), PDF, audio and video
+- CSV and TSV as a table with a filter, JSON as a collapsible tree
+- zip and tar archives as a listing; open a file inside without unpacking it
+- HTML in an isolated frame, without scripts unless you turn them on, and never with network access or access to Noteral
+- anything else as hex
+
+Every file has search (Ctrl+F), wrap, copy and download, and a footer with its type, size and lines. You can drop files from your computer onto the viewer to add them to `uploads/`, download or delete any file or folder from the tree, download everything as one zip, show the folder in your file manager, or empty the sandbox.
 
 ## Sub-agents
 
@@ -1453,7 +1524,7 @@ The assistant changes existing things with small find-and-replace edits instead 
 
 - **Pages**: `pages.edit({ pageId, edits: [{ find, replace, all? }] })`. Only the blocks an edit touches are replaced in an open page; the rest keep their ids, and one undo reverts the edit.
 - **Things it built**: `source.list` lists the HTML/CSS behind sidebar tabs, status widgets, block and page types, Home widgets and views, CSS snippets and component styles. `source.get` reads one (or a line range), and `source.edit` patches it.
-- **Plugins**: `plugins.edit({ id, file: "code" | "styles", edits })` patches a plugin's code, tests it in the sandbox, bumps the patch version and reinstalls it after your approval. `plugins.edit({ id, name })` renames it (the id and version stay the same; nothing is reinstalled). Only plugins made by the assistant or installed from a file can be edited or renamed.
+- **Plugins**: `plugins.edit({ id, file: "code" | "styles", edits })` patches a plugin's code, tests it in the sandbox, bumps the patch version and reinstalls it after your approval. `plugins.edit({ id, name, categories, icon, color, keywords })` changes its name and how it shows in Plugins (up to 3 categories, a Lucide icon name or `emoji:…`, a `#rrggbb` colour, up to 12 search keywords). Details alone are saved in place: the id and version stay the same and nothing is reinstalled. Only plugins made by the assistant or installed from a file can be edited or renamed.
 
 Each `find` must match once (whitespace differences are tolerated). If any edit misses, nothing changes and the error points at the closest line.
 
@@ -1495,12 +1566,12 @@ When it writes a plugin with `plugins.create`, the assistant first runs it in a 
 Every chat writes its appearance and interface changes into its own customization (a **layer**, `chat:<id>`): tokens, component styles, CSS snippets, sidebar tabs, status widgets, block and page types. Each one is listed in the plugin manager as a plugin, next to the plugins the assistant wrote, under *Plugins → Installed* (everything) and *Plugins → Created* (what you and the assistant made). A plugin's own appearance layer (`plugin:<id>`) is part of that plugin and is not listed separately. Each customization has the same row and page as a plugin:
 
 - a switch to turn it off and on without losing it,
-- **Rename** (the assistant can rename one too, with `appearance.setLayer({ id, name })`),
+- **Edit details**: name, icon (a Lucide icon, an emoji or an uploaded image), colour and up to 3 categories. The assistant can set them too, with `appearance.setLayer({ id, name, icon, color, categories })`. Without categories, Plugins places it by what it changes (tokens and styles under *Themes & appearance*, block types under *Blocks & editor*, and so on),
 - **Export**, which saves it as a `.json` file. *Install from file* takes that file back (it asks first and replaces a customization with the same id),
 - **What it changes**: token swatches, each component style and CSS snippet (each can be toggled or removed), and what it added to the interface,
 - **Remove**.
 
-Plugins have **Export** too. It saves a `.zip` (`<id>-<version>.zip`) that *Install from file* installs again; your saved plugin settings are not included. Plugins the assistant made, or that you installed from a file, can also be renamed. `appearance.reset` (always confirmed) clears a customization or everything.
+Plugins have **Export** too. It saves a `.zip` (`<id>-<version>.zip`) that *Install from file* installs again; your saved plugin settings are not included. Plugins the assistant made, or that you installed from a file, also have **Edit details** (name, icon or image, colour, categories and keywords). `appearance.reset` (always confirmed) clears a customization or everything.
 
 ## The composer
 
@@ -1556,7 +1627,7 @@ Point coding agents at [`docs/sdk/llms.txt`](sdk/llms.txt) (index plus every met
 ---
 
 <!-- Generated by scripts/build-sdk.mjs from frontend/src/sdk-host/spec.ts. Do not edit. -->
-# App API reference (SDK 2.3.4)
+# App API reference (SDK 2.3.5)
 
 Every method below is callable from plugins as `this.app.<namespace>.<method>(params)` and,
 where marked, by the in-app assistant as a tool named `<namespace>_<method>`.
@@ -2995,7 +3066,7 @@ Declare (replace) the fields of the plugin's Options screen at runtime.
 
 | Param | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `fields` | `{ /** Option key (letters, digits, . - _). */ key: string; /** Control. */ type: "toggle" \| "text" \| "textarea" \| "number" \| "slider" \| "select" \| "color"; /** Label. */ label?: string; /** Help text under the control. */ description?: string; /** Heading to group under. */ section?: string; /** Placeholder (text fields). */ placeholder?: string; /** Default value. */ default?: unknown; /** Choices (select). */ options?: { /** Stored value. */ value: string; /** Label. */ label?: string; }[]; /** Minimum (number, slider). */ min?: number; /** Maximum (number, slider). */ max?: number; /** Step (number, slider). */ step?: number; }[]` | yes | Fields, in order. |
+| `fields` | `{ /** Option key (letters, digits, . - _). */ key: string; /** Control: toggle, text, textarea, number, slider, select, color, secret (masked; kept out of exported settings; no default), multiselect (string[] of option values), list (string[] the user edits), keybinding (a shortcut such as "Mod+Shift+K"), date (YYYY-MM-DD). */ type: "toggle" \| "text" \| "textarea" \| "number" \| "slider" \| "select" \| "color" \| "secret" \| "multiselect" \| "list" \| "keybinding" \| "date"; /** Label. */ label?: string; /** Help text under the control. */ description?: string; /** Heading to group under. */ section?: string; /** Placeholder (text fields). */ placeholder?: string; /** Default value. */ default?: unknown; /** Choices (select, multiselect). */ options?: { /** Stored value. */ value: string; /** Label. */ label?: string; }[]; /** Minimum (number, slider). */ min?: number; /** Maximum (number, slider). */ max?: number; /** Step (number, slider). */ step?: number; /** Most entries (list, multiselect). Default 50. */ maxItems?: number; }[]` | yes | Fields, in order. |
 
 ### `settings.openOptions`
 
@@ -3166,7 +3237,7 @@ No parameters.
 
 ### `appearance.setLayer`
 
-Create a layer or change its name (rename it), description or on/off state.
+Create a layer or change its name (rename it), description, on/off state, or how it shows in Plugins (icon, color, categories).
 
 **Permission:** `appearance` · **Returns:** `LayerInfo` · **Callers:** plugins, assistant · **Assistant modes:** Creator
 
@@ -3176,6 +3247,9 @@ Create a layer or change its name (rename it), description or on/off state.
 | `name` | `string` |  | Name. |
 | `description` | `string` |  | What it changes. |
 | `enabled` | `boolean` |  | On or off. |
+| `icon` | `string` |  | Icon in Plugins: a Lucide name such as "palette" or "emoji:🎨". "" restores the default. |
+| `color` | `string` |  | Icon tile colour, #rrggbb. "" uses the app accent. |
+| `categories` | `Array<"appearance" \| "templates" \| "editor" \| "views" \| "databases" \| "home" \| "panels" \| "navigation" \| "productivity" \| "ai" \| "integrations" \| "import-export" \| "developer">` |  | Up to 3 Plugins categories. [] lets Plugins place it by what it changes. |
 
 ### `appearance.setLayerPermissions`
 
@@ -4892,9 +4966,9 @@ Read an installed plugin's manifest, code and styles.
 
 ### `plugins.edit`
 
-Change an installed plugin's code, styles or name by find-and-replace, then test and reinstall it.
+Change an installed plugin's code, styles or details by find-and-replace, then test and reinstall it.
 
-Read it with plugins.getSource (or source.get plugin:<id>) first. The patch version is bumped automatically. Can also update permissions, description or the display name (name; the id never changes). Passing only name renames it in place: no reinstall, no test run, same version. Same test run and health check as plugins.create otherwise. Only plugins made by the assistant or installed from a file can be edited or renamed.
+Read it with plugins.getSource (or source.get plugin:<id>) first. The patch version is bumped automatically. Can also update permissions, description, and how it shows in Plugins: the display name (name; the id never changes), categories, icon, color and keywords. Passing only those listing details saves them in place: no reinstall, no test run, same version. Same test run and health check as plugins.create otherwise. Only plugins made by the assistant or installed from a file can be edited.
 
 **Permission:** none · **Returns:** `PluginInstallResult & { version: string; replaced: number }` · **Callers:** assistant · **Assistant modes:** Creator · **Asks first**
 
@@ -4906,6 +4980,10 @@ Read it with plugins.getSource (or source.get plugin:<id>) first. The patch vers
 | `permissions` | `string[]` |  | Replace the permission list. |
 | `description` | `string` |  | New description. |
 | `name` | `string` |  | New display name shown in Plugins (the id stays the same). |
+| `categories` | `Array<"appearance" \| "templates" \| "editor" \| "views" \| "databases" \| "home" \| "panels" \| "navigation" \| "productivity" \| "ai" \| "integrations" \| "import-export" \| "developer">` |  | Replace its categories in Plugins (up to 3; [] clears them). |
+| `icon` | `string` |  | Its icon in Plugins: a lucide icon name (e.g. "timer") or "emoji:⏱️"; "" restores the default. |
+| `color` | `string` |  | Accent colour of its icon as #rrggbb; "" restores the app accent. |
+| `keywords` | `string[]` |  | Replace its search keywords (lowercase, up to 12, each ≤ 32 characters). |
 | `version` | `string` |  | Explicit new version (default: bump patch). |
 | `skipTest` | `boolean` |  | Install even if the test run reports errors. Default `false`. |
 
@@ -4919,7 +4997,7 @@ code is plain JavaScript run in a sandbox. It must call Noteral.register(class e
 
 | Param | Type | Required | Notes |
 | --- | --- | --- | --- |
-| `manifest` | `{ /** Reverse-DNS id, e.g. com.assistant.word-goal. */ id: string; /** Name. */ name: string; /** Semver, e.g. 1.0.0. */ version: string; /** What it does. */ description: string; /** Permissions the code needs. */ permissions?: string[]; /** Commands it adds. */ commands?: { /** Command id (lowercase, dashes). */ id: string; /** Title. */ title: string; }[]; /** Status bar items. */ statusItems?: { /** Item id. */ id: string; /** Label. */ label: string; }[]; /** Sidebar panels. */ panels?: { /** Panel id. */ id: string; /** Title. */ title: string; }[]; }` | yes |  |
+| `manifest` | `{ /** Reverse-DNS id, e.g. com.assistant.word-goal. */ id: string; /** Name. */ name: string; /** Semver, e.g. 1.0.0. */ version: string; /** What it does. */ description: string; /** Permissions the code needs. */ permissions?: string[]; /** Commands it adds. */ commands?: { /** Command id (lowercase, dashes). */ id: string; /** Title. */ title: string; }[]; /** Status bar items. */ statusItems?: { /** Item id. */ id: string; /** Label. */ label: string; }[]; /** Sidebar panels. */ panels?: { /** Panel id. */ id: string; /** Title. */ title: string; }[]; /** Where it is listed in Plugins (up to 3). */ categories?: Array<"appearance" \| "templates" \| "editor" \| "views" \| "databases" \| "home" \| "panels" \| "navigation" \| "productivity" \| "ai" \| "integrations" \| "import-export" \| "developer">; /** Its icon in Plugins: a lucide icon name (e.g. "timer") or "emoji:⏱️". */ icon?: string; /** Accent colour of its icon, #rrggbb. */ color?: string; /** Search keywords (lowercase). */ keywords?: string[]; }` | yes |  |
 | `code` | `string` | yes | Plugin JavaScript. |
 | `styles` | `string` |  | Optional CSS (needs ui.styles). |
 | `skipTest` | `boolean` |  | Install even if the test run reports errors. Default `false`. |
@@ -5504,6 +5582,12 @@ export interface LayerInfo extends Look {
   permissions: string[];
   chatId?: string;
   pluginId?: string;
+  /** How it shows in Plugins: a Lucide name, "emoji:…" or an uploaded image (data: URL). */
+  icon?: string;
+  /** Icon tile colour, #rrggbb. */
+  color?: string;
+  /** Plugins categories it is listed under (set by the user or the assistant). */
+  categories?: string[];
   sidebarTabs: SidebarTabDefinition[];
   statusWidgets: StatusWidgetDefinition[];
   blockTypes: BlockTypeDefinition[];
@@ -6033,7 +6117,8 @@ export interface MenuItemInfo {
 
 export interface SettingFieldInfo {
   key: string;
-  type: "toggle" | "text" | "textarea" | "number" | "slider" | "select" | "color";
+  /** secret is masked and left out of exported settings; multiselect and list hold string[]; date is YYYY-MM-DD. */
+  type: "toggle" | "text" | "textarea" | "number" | "slider" | "select" | "color" | "secret" | "multiselect" | "list" | "keybinding" | "date";
   label: string;
   description?: string;
   default?: unknown;
@@ -6041,6 +6126,8 @@ export interface SettingFieldInfo {
   min?: number;
   max?: number;
   step?: number;
+  /** Most entries a list or multiselect holds. */
+  maxItems?: number;
   placeholder?: string;
   section?: string;
 }

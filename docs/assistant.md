@@ -57,13 +57,44 @@ Work and answer are kept apart:
 - **Thinking.** A live thinking step streams the last lines of the model's reasoning with its own timer. Before the first token there is a small thinking loader.
 - **Answer.** The final text is rendered on its own as Markdown (tables, code, links), below the timeline.
 - **Changes.** If the reply changed anything (pages created, blocks rewritten, styles set, plugins installed), a *Changes* list follows the answer, with links to the pages it touched.
-- **Files.** When you ask for a file (a CSV export, a script, an SVG, a JSON config…), the assistant hands it over with `assistant.showFiles`. Each file is a card under the answer with its type, size, a preview you can expand (text lines, or the image itself), **Copy**, and **Download**, which asks where to save it. Text and binary files (base64) up to 8 MB each, 10 per call.
+- **Files.** When you ask for a file (a CSV export, a script, an SVG, a zip…), the assistant hands it over with `assistant.showFiles`, and each file appears as a card under the answer: type, size, a short peek for text and images, an **open** button and **Download**. Several files form one group with **Download all as zip**. See [Files and the sandbox](#files-and-the-sandbox).
 - **Sources.** Every web page the assistant searched or read is listed as a source card (pages it actually read come first), with the site and title. Search steps show the hosts as chips.
 
 ### When a request fails
 
 - **Automatic retry.** If a stream fails for a passing reason (connection lost or timed out, provider rate-limited, overloaded or returning a 5xx, or a stream that ends empty), the same request is sent again after *Seconds between retries*, up to *Retry failed requests* times. The reply shows the countdown ("Connection lost — retrying in 8s (retry 1 of 3)") with **Retry now**; **Stop** cancels the wait. Stopping, bad requests (400/401/403/404, invalid keys, context too long, blocked content) and the output limit are never retried. Sub-agents and compaction summaries retry the same way.
 - **Retry.** When a reply failed or was stopped after finishing some steps, **Retry** continues from the last step: finished tool calls and the text and thinking before them are kept, the failed step (and any calls that never ran) is dropped, and the model picks up from there. **Start over** (or **Regenerate**, when there is nothing to keep) runs the reply again from your message. `/retry` continues when it can.
+
+## Files and the sandbox
+
+Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, where the assistant can make, unpack and convert files without touching your notes or anything else on your computer. It is deleted with the chat. Files you attach to a message are copied into `uploads/` there, so "unzip the file I attached" or "turn this CSV into JSON" works directly.
+
+**Commands.** `sandbox.run({ command, stdin? })` runs a command line in the sandbox, and `sandbox.write({ path, content, encoding? })` writes a file (text, or base64 for binary). The commands are built into Noteral, not your system shell: no program on your computer is started, and a path can never leave the folder (absolute paths, `..`, and links that point outside are refused, and archives can't unpack outside it). They work the same on Linux, macOS and Windows:
+
+- Files: `ls`, `tree`, `find`, `stat`, `du`, `file`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `cd`, `pwd`
+- Text: `cat`, `read` (line ranges), `head`, `tail`, `wc`, `grep`, `sort`, `uniq`, `cut`, `tr`, `replace`, `diff`, `echo`, `seq`, `write`, `append`, `tee`
+- Archives: `zip`, `unzip` (`-l` to list), `tar` (`-c`/`-x`/`-t`, `-z` for gzip), `gzip`, `gunzip`
+- Data: `csv2json`, `json2csv`, `json` (pretty-print or pick a path), `base64`, `xxd`, `sha256sum`, `md5sum`
+- `help` lists them all with their options.
+
+Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work. Output is capped at 48 KB per command, and a command stops after two minutes. Limits per chat: 100 MB per file, 1 GB in all, 10,000 files and folders. When a limit is hit, the error says which one, so the assistant can clean up and continue.
+
+Sandbox tools are offered in every mode and need no approval, since they can only touch this chat's folder. They appear in the reply's timeline as terminal steps with the command and its output.
+
+**Handing files over.** `assistant.showFiles` takes either inline files (`{ name, content, encoding, mimeType, description }`, up to 8 MB each) or sandbox paths (`{ path, description }`, any size within the limits; a folder is handed over as a zip). Up to 10 files per call.
+
+**Downloads.** **Download** opens the save dialog in your Downloads folder (on Linux, the `XDG_DOWNLOAD_DIR` from `~/.config/user-dirs.dirs` when it is set). After saving, the card shows where the file went and **Show in folder**.
+
+**The file viewer.** The folder button in the panel header (with a file count) and the open button on every card open the viewer: the sandbox as a tree on the left (the reply's inline files on top), tabs for up to 12 open files, and a terminal at the bottom where you can run the same commands yourself (↑/↓ history, Ctrl+C to stop, Ctrl+L to clear). It previews:
+
+- text and code with line numbers and syntax highlighting; Markdown rendered or as source
+- images and SVG (fit or actual size), PDF, audio and video
+- CSV and TSV as a table with a filter, JSON as a collapsible tree
+- zip and tar archives as a listing; open a file inside without unpacking it
+- HTML in an isolated frame, without scripts unless you turn them on, and never with network access or access to Noteral
+- anything else as hex
+
+Every file has search (Ctrl+F), wrap, copy and download, and a footer with its type, size and lines. You can drop files from your computer onto the viewer to add them to `uploads/`, download or delete any file or folder from the tree, download everything as one zip, show the folder in your file manager, or empty the sandbox.
 
 ## Sub-agents
 
@@ -75,7 +106,7 @@ The assistant changes existing things with small find-and-replace edits instead 
 
 - **Pages**: `pages.edit({ pageId, edits: [{ find, replace, all? }] })`. Only the blocks an edit touches are replaced in an open page; the rest keep their ids, and one undo reverts the edit.
 - **Things it built**: `source.list` lists the HTML/CSS behind sidebar tabs, status widgets, block and page types, Home widgets and views, CSS snippets and component styles. `source.get` reads one (or a line range), and `source.edit` patches it.
-- **Plugins**: `plugins.edit({ id, file: "code" | "styles", edits })` patches a plugin's code, tests it in the sandbox, bumps the patch version and reinstalls it after your approval. `plugins.edit({ id, name })` renames it (the id and version stay the same; nothing is reinstalled). Only plugins made by the assistant or installed from a file can be edited or renamed.
+- **Plugins**: `plugins.edit({ id, file: "code" | "styles", edits })` patches a plugin's code, tests it in the sandbox, bumps the patch version and reinstalls it after your approval. `plugins.edit({ id, name, categories, icon, color, keywords })` changes its name and how it shows in Plugins (up to 3 categories, a Lucide icon name or `emoji:…`, a `#rrggbb` colour, up to 12 search keywords). Details alone are saved in place: the id and version stay the same and nothing is reinstalled. Only plugins made by the assistant or installed from a file can be edited or renamed.
 
 Each `find` must match once (whitespace differences are tolerated). If any edit misses, nothing changes and the error points at the closest line.
 
@@ -117,12 +148,12 @@ When it writes a plugin with `plugins.create`, the assistant first runs it in a 
 Every chat writes its appearance and interface changes into its own customization (a **layer**, `chat:<id>`): tokens, component styles, CSS snippets, sidebar tabs, status widgets, block and page types. Each one is listed in the plugin manager as a plugin, next to the plugins the assistant wrote, under *Plugins → Installed* (everything) and *Plugins → Created* (what you and the assistant made). A plugin's own appearance layer (`plugin:<id>`) is part of that plugin and is not listed separately. Each customization has the same row and page as a plugin:
 
 - a switch to turn it off and on without losing it,
-- **Rename** (the assistant can rename one too, with `appearance.setLayer({ id, name })`),
+- **Edit details**: name, icon (a Lucide icon, an emoji or an uploaded image), colour and up to 3 categories. The assistant can set them too, with `appearance.setLayer({ id, name, icon, color, categories })`. Without categories, Plugins places it by what it changes (tokens and styles under *Themes & appearance*, block types under *Blocks & editor*, and so on),
 - **Export**, which saves it as a `.json` file. *Install from file* takes that file back (it asks first and replaces a customization with the same id),
 - **What it changes**: token swatches, each component style and CSS snippet (each can be toggled or removed), and what it added to the interface,
 - **Remove**.
 
-Plugins have **Export** too. It saves a `.zip` (`<id>-<version>.zip`) that *Install from file* installs again; your saved plugin settings are not included. Plugins the assistant made, or that you installed from a file, can also be renamed. `appearance.reset` (always confirmed) clears a customization or everything.
+Plugins have **Export** too. It saves a `.zip` (`<id>-<version>.zip`) that *Install from file* installs again; your saved plugin settings are not included. Plugins the assistant made, or that you installed from a file, also have **Edit details** (name, icon or image, colour, categories and keywords). `appearance.reset` (always confirmed) clears a customization or everything.
 
 ## The composer
 

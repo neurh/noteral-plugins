@@ -21,7 +21,7 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 // @generated permissions start
-export const SDK_VERSION = "2.3.4";
+export const SDK_VERSION = "2.3.5";
 export const PERMISSIONS = [
   { id: "editor.read", title: "Read the open page", risk: "low" },
   { id: "editor.write", title: "Edit the open page", risk: "medium" },
@@ -59,6 +59,7 @@ export const PERMISSIONS = [
   { id: "menus", title: "Menu items", risk: "low" },
   { id: "canvas", title: "Canvas cards", risk: "low" },
 ];
+export const CATEGORIES = ["appearance","templates","editor","views","databases","home","panels","navigation","productivity","ai","integrations","import-export","developer"];
 // @generated permissions end
 
 export const CLI_VERSION = "1.0.0";
@@ -73,6 +74,12 @@ export const LIMITS = {
   description: 500,
   tags: 8,
   tagLength: 32,
+  categories: 3,
+  keywords: 12,
+  keywordLength: 32,
+  screenshots: 8,
+  worksWith: 8,
+  imageBytes: 3 << 20,
   commands: 40,
   statusItems: 12,
   panels: 8,
@@ -85,12 +92,73 @@ export const ID_RE = /^[a-z][a-z0-9]*(\.[a-z0-9][a-z0-9-]*)+$/;
 export const REPO_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})\/[A-Za-z0-9._-]{1,100}$/;
 export const VERSION_RE = /^\d+\.\d+\.\d+([0-9A-Za-z.+-]+)?$/;
 const ITEM_ID_RE = /^[a-z][a-z0-9-]{1,48}$/;
-const REGISTRY_FIELDS = ["id", "name", "author", "description", "repo", "tags"];
+const REGISTRY_FIELDS = ["id", "name", "author", "description", "repo", "tags", "categories", "keywords", "icon", "color", "featured"];
+const IMAGE_EXT_RE = /\.(png|jpe?g|webp|gif|svg)$/i;
+const LUCIDE_RE = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 // ── rules ──────────────────────────────────────────────────────────────────
 
 const text = (value) => (typeof value === "string" ? value.trim() : "");
 const chars = (value) => [...value].length;
+
+/** A relative image path inside the plugin folder (same rule as IsImagePath in internal/plugins). */
+export function isImagePath(rel) {
+  if (typeof rel !== "string" || !rel || rel.length > 200 || /[\\:?#]/.test(rel) || rel.startsWith("/")) return false;
+  const clean = path.posix.normalize(rel);
+  if (clean !== rel || clean === "." || clean.startsWith("../") || clean.startsWith(".") || clean.includes("/.")) return false;
+  return IMAGE_EXT_RE.test(clean);
+}
+
+/** A lucide icon name ("timer"), "emoji:⏱️" or an image in the bundle. */
+export function isValidIcon(icon) {
+  if (icon === "") return true;
+  if (icon.startsWith("emoji:")) {
+    const rest = icon.slice(6);
+    return rest !== "" && Buffer.byteLength(rest) <= 32 && !/[\s/\\:]/.test(rest);
+  }
+  if (icon.includes(".")) return isImagePath(icon);
+  return icon.length <= 64 && LUCIDE_RE.test(icon);
+}
+
+/** Categories and keywords: shared by manifests and registry entries. */
+function checkListingLists(item, at, errors) {
+  if (item.categories !== undefined) {
+    if (!Array.isArray(item.categories)) errors.push(`${at}categories must be a list`);
+    else {
+      if (item.categories.length > LIMITS.categories) errors.push(`${at}a plugin can have at most ${LIMITS.categories} categories`);
+      const seen = new Set();
+      for (const raw of item.categories) {
+        const id = text(raw).toLowerCase();
+        if (!CATEGORIES.includes(id)) errors.push(`${at}unknown category "${raw}"${suggest(String(raw), CATEGORIES)} (use one of ${CATEGORIES.join(", ")})`);
+        else if (seen.has(id)) errors.push(`${at}duplicate category "${id}"`);
+        seen.add(id);
+      }
+    }
+  }
+  if (item.keywords !== undefined) {
+    if (!Array.isArray(item.keywords) || item.keywords.some((word) => typeof word !== "string")) errors.push(`${at}keywords must be a list of strings`);
+    else {
+      const words = new Set(item.keywords.map((word) => word.trim().toLowerCase().replace(/\s+/g, " ")).filter(Boolean));
+      if (words.size > LIMITS.keywords) errors.push(`${at}a plugin can have at most ${LIMITS.keywords} keywords`);
+      for (const word of words) if (chars(word) > LIMITS.keywordLength) errors.push(`${at}keyword "${word}" is longer than ${LIMITS.keywordLength} characters`);
+    }
+  }
+  if (item.icon !== undefined && (typeof item.icon !== "string" || !isValidIcon(item.icon.trim()))) {
+    errors.push(`${at}icon must be a lucide icon name (e.g. "palette"), "emoji:🎨" or an image in the bundle (png, jpg, webp, gif or svg)`);
+  }
+  if (item.color !== undefined && (typeof item.color !== "string" || (item.color.trim() && !COLOR_RE.test(item.color.trim())))) errors.push(`${at}color must be a hex colour such as "#7c5cff"`);
+}
+
+/** The bundle images a manifest names: icon (when a file), banner, screenshots. */
+export function listingImages(manifest) {
+  const out = [];
+  const icon = text(manifest?.icon);
+  if (icon && !icon.startsWith("emoji:") && icon.includes(".")) out.push(icon);
+  if (text(manifest?.banner)) out.push(text(manifest.banner));
+  for (const shot of Array.isArray(manifest?.screenshots) ? manifest.screenshots : []) if (text(shot)) out.push(text(shot));
+  return [...new Set(out)];
+}
 
 /**
  * Checks a manifest the way the app does before installing it.
@@ -152,6 +220,41 @@ export function validateManifest(manifest, { forRelease = false } = {}) {
   checkItems("commands", "command", "title");
   checkItems("statusItems", "status item", "label");
   checkItems("panels", "panel", "title");
+
+  // How it shows in Plugins (internal/plugins/meta.go validateListing).
+  checkListingLists(manifest, "", errors);
+  if (manifest.banner !== undefined && (typeof manifest.banner !== "string" || (manifest.banner.trim() && !isImagePath(manifest.banner.trim())))) errors.push("banner must be an image in the bundle (png, jpg, webp, gif or svg)");
+  if (manifest.screenshots !== undefined) {
+    if (!Array.isArray(manifest.screenshots)) errors.push("screenshots must be a list");
+    else {
+      if (manifest.screenshots.length > LIMITS.screenshots) errors.push(`a plugin can show at most ${LIMITS.screenshots} screenshots`);
+      const seen = new Set();
+      for (const shot of manifest.screenshots) {
+        if (!isImagePath(text(shot))) errors.push(`screenshot "${shot}" must be an image in the bundle (png, jpg, webp, gif or svg)`);
+        else if (seen.has(text(shot))) errors.push(`duplicate screenshot "${shot}"`);
+        seen.add(text(shot));
+      }
+    }
+  }
+  if (manifest.worksWith !== undefined) {
+    if (!Array.isArray(manifest.worksWith)) errors.push("worksWith must be a list of plugin ids");
+    else {
+      if (manifest.worksWith.length > LIMITS.worksWith) errors.push(`worksWith can list at most ${LIMITS.worksWith} plugins`);
+      const seen = new Set();
+      for (const other of manifest.worksWith) {
+        const otherId = text(other);
+        if (!ID_RE.test(otherId) || otherId === id) errors.push(`worksWith entry "${other}" must be another plugin's id`);
+        else if (seen.has(otherId)) errors.push(`duplicate worksWith entry "${otherId}"`);
+        seen.add(otherId);
+      }
+    }
+  }
+  if (!errors.length && manifest.categories === undefined) warnings.push(`categories is empty; add up to ${LIMITS.categories} (${CATEGORIES.join(", ")}) so people find it in Plugins`);
+  if (forRelease) {
+    for (const rel of listingImages(manifest)) {
+      if (rel.includes("/")) warnings.push(`${rel} is in a folder, so it isn't uploaded with the release; the store loads it from the repository instead (keep the repository public)`);
+    }
+  }
   return { errors, warnings };
 }
 
@@ -185,11 +288,13 @@ export function validateRegistry(data) {
     if (entry.tags !== undefined && (!Array.isArray(entry.tags) || entry.tags.length > LIMITS.tags || entry.tags.some((tag) => typeof tag !== "string" || !tag.trim() || tag.length > LIMITS.tagLength))) {
       errors.push(`${at}: tags must be up to ${LIMITS.tags} strings of at most ${LIMITS.tagLength} characters`);
     }
+    checkListingLists(entry, `${at}: `, errors);
+    if (entry.featured !== undefined && typeof entry.featured !== "boolean") errors.push(`${at}: featured must be true or false`);
   });
   return { errors, entries };
 }
 
-/** The registry entry for a manifest. Registry fields not in the manifest (tags) are kept from `previous`. */
+/** The registry entry for a manifest. Registry fields not in the manifest (tags, featured) are kept from `previous`. */
 export function registryEntry(manifest, { tags, previous } = {}) {
   const entry = { id: text(manifest.id), name: text(manifest.name) };
   if (text(manifest.author)) entry.author = text(manifest.author);
@@ -197,6 +302,16 @@ export function registryEntry(manifest, { tags, previous } = {}) {
   entry.repo = text(manifest.repo);
   const keep = tags ?? previous?.tags;
   if (Array.isArray(keep) && keep.length) entry.tags = keep;
+  // The listing comes from the manifest. A file icon is fetched by the app from the release (or the repository).
+  const categories = Array.isArray(manifest.categories) ? manifest.categories.map((id) => text(id).toLowerCase()).filter(Boolean) : [];
+  if (categories.length) entry.categories = categories;
+  const keywords = Array.isArray(manifest.keywords) ? [...new Set(manifest.keywords.map((word) => text(word).toLowerCase().replace(/\s+/g, " ")).filter(Boolean))] : [];
+  if (keywords.length) entry.keywords = keywords;
+  const icon = text(manifest.icon);
+  if (icon) entry.icon = icon;
+  if (text(manifest.color)) entry.color = text(manifest.color).toLowerCase();
+  // Only registry maintainers feature a plugin.
+  if (previous?.featured === true) entry.featured = true;
   return entry;
 }
 
@@ -440,6 +555,8 @@ function localFiles(dir, manifest) {
   const entry = text(manifest.entry) || "main.js";
   const files = [{ name: "manifest.json", file: path.join(dir, "manifest.json") }, { name: entry, file: path.join(dir, entry) }];
   if (existsSync(path.join(dir, "styles.css"))) files.push({ name: "styles.css", file: path.join(dir, "styles.css") });
+  // Icon, banner and screenshots at the top level ship as release assets too.
+  for (const rel of listingImages(manifest)) if (!rel.includes("/") && isImagePath(rel)) files.push({ name: rel, file: path.join(dir, rel), image: true });
   return files;
 }
 
@@ -480,12 +597,12 @@ function checkLocal(dir, { forRelease = false } = {}) {
   const files = localFiles(dir, manifest);
   for (const f of files.slice(1)) {
     if (!existsSync(f.file)) {
-      errors.push(`${f.name} doesn't exist${f.name.endsWith(".js") ? ": run `noteral-plugin build`" : ""}`);
+      errors.push(`${f.name} doesn't exist${f.name.endsWith(".js") ? ": run `noteral-plugin build`" : f.image ? " (named in manifest.json)" : ""}`);
       continue;
     }
     const size = statSync(f.file).size;
     f.size = size;
-    const limit = f.name === "styles.css" ? LIMITS.stylesBytes : LIMITS.entryBytes;
+    const limit = f.image ? LIMITS.imageBytes : f.name === "styles.css" ? LIMITS.stylesBytes : LIMITS.entryBytes;
     if (size > limit) errors.push(`${f.name} is ${kb(size)}; the limit is ${kb(limit)}`);
     if (f.name.endsWith(".js")) {
       const code = readFileSync(f.file, "utf8");
@@ -901,6 +1018,9 @@ jobs:
         run: |
           entry="$(node -p "require('./manifest.json').entry || 'main.js'")"
           files="manifest.json $entry"; [ -f styles.css ] && files="$files styles.css"
+          # The icon, banner and screenshots at the top level, for the plugin store.
+          images="$(node -p "const m=require('./manifest.json');[m.icon,m.banner,...(m.screenshots||[])].filter(f=>typeof f==='string'&&/^[^/]+\\\\.(png|jpe?g|webp|gif|svg)$/i.test(f)&&!f.startsWith('emoji:')).join(' ')")"
+          for f in $images; do [ -f "$f" ] && files="$files $f"; done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $files --clobber
           else
@@ -956,6 +1076,8 @@ async function cmdInit(dir, flags, positional) {
     const description = text(flags.description) || (await q("One-line description", ""));
     const author = text(flags.author) || (await q("Author", gitName || login || ""));
     const repoName = text(flags["repo-name"]) || `noteral-${slug.replace(/^noteral-/, "")}`;
+    const categoryText = flags.categories !== undefined ? String(flags.categories) : await q(`Categories, up to ${LIMITS.categories} (${CATEGORIES.join(", ")})`, "");
+    const categories = [...new Set(categoryText.split(",").map((c) => c.trim().toLowerCase()).filter(Boolean))];
     manifest = {
       id,
       name,
@@ -966,6 +1088,8 @@ async function cmdInit(dir, flags, positional) {
       ...(login ? { repo: `${login}/${repoName}` } : {}),
       entry: "main.js",
       permissions: ["editor.read", "ui.notify"],
+      ...(categories.length ? { categories } : {}),
+      icon: "puzzle",
     };
     var repoFullName = login ? `${login}/${repoName}` : "";
   } finally {
@@ -1043,6 +1167,7 @@ ${bold("Usage")}  node scripts/noteral-plugin.mjs <command> [options]
 ${bold("Commands")}
   init [folder]        Create a plugin (manifest, src/main.ts, release workflow).
                        --github creates the public GitHub repo with gh and pushes.
+                       --categories a,b sets the store categories (up to 3).
   build                Bundle src/main.ts into the entry file (esbuild). --watch to rebuild.
   check                Validate manifest.json and the build with the store's rules.
   release [bump]       patch | minor | major | 1.2.3. Bumps manifest.json, builds, checks,
@@ -1070,7 +1195,7 @@ export function parseArgs(argv) {
     else if (arg === "-h") flags.help = true;
     else if (arg.startsWith("--")) {
       const [key, inline] = arg.slice(2).split(/=(.*)/s);
-      const takesValue = ["dir", "registry", "ref", "notes", "notes-file", "tags", "repo", "name", "id", "description", "author", "repo-name"].includes(key);
+      const takesValue = ["dir", "registry", "ref", "notes", "notes-file", "tags", "categories", "repo", "name", "id", "description", "author", "repo-name"].includes(key);
       flags[key] = inline !== undefined ? inline : takesValue ? argv[++i] : true;
     } else positional.push(arg);
   }

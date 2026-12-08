@@ -472,6 +472,12 @@ export interface LayerInfo extends Look {
   permissions: string[];
   chatId?: string;
   pluginId?: string;
+  /** How it shows in Plugins: a Lucide name, "emoji:…" or an uploaded image (data: URL). */
+  icon?: string;
+  /** Icon tile colour, #rrggbb. */
+  color?: string;
+  /** Plugins categories it is listed under (set by the user or the assistant). */
+  categories?: string[];
   sidebarTabs: SidebarTabDefinition[];
   statusWidgets: StatusWidgetDefinition[];
   blockTypes: BlockTypeDefinition[];
@@ -1001,7 +1007,8 @@ export interface MenuItemInfo {
 
 export interface SettingFieldInfo {
   key: string;
-  type: "toggle" | "text" | "textarea" | "number" | "slider" | "select" | "color";
+  /** secret is masked and left out of exported settings; multiselect and list hold string[]; date is YYYY-MM-DD. */
+  type: "toggle" | "text" | "textarea" | "number" | "slider" | "select" | "color" | "secret" | "multiselect" | "list" | "keybinding" | "date";
   label: string;
   description?: string;
   default?: unknown;
@@ -1009,6 +1016,8 @@ export interface SettingFieldInfo {
   min?: number;
   max?: number;
   step?: number;
+  /** Most entries a list or multiselect holds. */
+  maxItems?: number;
   placeholder?: string;
   section?: string;
 }

@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.4) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.5) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -133,7 +133,7 @@ Rules for agents writing plugins:
 - appearance.removeCss({id, layer?}) → Customizations [appearance] — Remove a CSS snippet.
 - appearance.reset({scope?, layer?}) → Customizations [appearance] — Reset customizations (all, or only tokens, CSS snippets or component styles).
 - appearance.listLayers({}) → LayerInfo[] [appearance] — List customization layers: switchable bundles of looks, sidebar tabs, status widgets, block and page types.
-- appearance.setLayer({id, name?, description?, enabled?}) → LayerInfo [appearance] — Create a layer or change its name (rename it), description or on/off state.
+- appearance.setLayer({id, name?, description?, enabled?, icon?, color?, categories?}) → LayerInfo [appearance] — Create a layer or change its name (rename it), description, on/off state, or how it shows in Plugins (icon, color, categories).
 - appearance.setLayerPermissions({id, permissions}) → LayerInfo [appearance] — Set the App API permissions a layer's HTML views (tabs, widgets, blocks, pages) run with.
 - appearance.removeLayer({id}) → void [appearance] — Delete a layer and everything it adds.
 - commands.list({query?}) → CommandInfo[] — List every command in the command palette.

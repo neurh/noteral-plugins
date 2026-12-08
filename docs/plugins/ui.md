@@ -241,7 +241,24 @@ this.onOptionsChange((next, changed) => {
 });
 ```
 
-Field types are `toggle`, `text`, `textarea`, `number`, `slider` (`min`/`max`/`step`), `select` (`options: [{ value, label }]`) and `color`. Values are saved with the plugin's data, coerced to the field's type, and missing values fall back to `default`. Each change raises the `settings:changed` event. `getOptions` needs `settings.read`.
+Field types:
+
+| Type | Value | Notes |
+| --- | --- | --- |
+| `toggle` | boolean | |
+| `text`, `textarea` | string | `placeholder` |
+| `number`, `slider` | number | `min` / `max` / `step` |
+| `select` | string | `options: [{ value, label }]` |
+| `multiselect` | string[] | `options`, `maxItems`; the default must use option values |
+| `list` | string[] | the user adds, removes and reorders entries; `maxItems` (default 50) |
+| `color` | `#rrggbb` | |
+| `secret` | string | masked with a show button, never exported, no `default` (API keys, tokens) |
+| `keybinding` | string | records a shortcut such as `"Mod+Shift+K"` (≤ 40 characters) |
+| `date` | `YYYY-MM-DD` | |
+
+Values are saved with the plugin's data, coerced to the field's type, and missing values fall back to `default`. Each change raises the `settings:changed` event. `getOptions` needs `settings.read`.
+
+Users reach the fields from the gear on the plugin's row, its page in Plugins, the command palette (*Configure &lt;plugin&gt;*) and `this.app.settings.openOptions()`. With more than a few fields the screen gets a search box. Its footer resets everything to the defaults and exports or imports the values as a JSON file (secrets stay out of the file).
 
 ## Status-bar widgets
 

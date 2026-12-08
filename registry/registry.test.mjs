@@ -7,6 +7,10 @@ import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   bumpVersion,
+  CATEGORIES,
+  isImagePath,
+  isValidIcon,
+  listingImages,
   compareVersions,
   formatRegistry,
   ID_RE,
@@ -46,9 +50,16 @@ function appRules() {
       permissions: [...block.matchAll(/"([a-z]+(?:\.[a-z]+)?)":\s*true/g)].map((m) => m[1]).sort(),
       idPattern: /idRe\s+=\s+regexp\.MustCompile\(`([^`]+)`\)/.exec(go)?.[1],
       versionPattern: /versionRe\s+=\s+regexp\.MustCompile\(`([^`]+)`\)/.exec(go)?.[1],
+      categories: goCategories(read("internal/plugins/meta.go")),
     };
   }
   return JSON.parse(read("registry/app-rules.json"));
+}
+
+/** The ids in `var Categories = []string{...}` of internal/plugins/meta.go. */
+function goCategories(src) {
+  const start = src.indexOf("var Categories");
+  return [...src.slice(start, src.indexOf("}", start)).matchAll(/"([a-z-]+)"/g)].map((m) => m[1]);
 }
 
 describe("matches the app", () => {
@@ -56,6 +67,10 @@ describe("matches the app", () => {
 
   test("permissions are the app's allow-list", () => {
     assert.deepEqual(PERMISSIONS.map((p) => p.id).sort(), rules.permissions);
+  });
+
+  test("categories are the app's", () => {
+    assert.deepEqual([...CATEGORIES], rules.categories);
   });
 
   test("id and version patterns are the app's", () => {
@@ -98,6 +113,58 @@ describe("validateManifest", () => {
 
   test("rejects unsupported SDK majors", () => {
     assert.match(validateManifest({ ...good, sdkVersion: "3.0.0" }).errors.join(), /not supported/);
+  });
+});
+
+describe("store listing", () => {
+  test("accepts categories, keywords, an icon, colour, banner, screenshots and worksWith", () => {
+    const listing = { categories: ["productivity", "home"], keywords: ["Words", "goal"], icon: "target", color: "#2F8F6B", banner: "banner.png", screenshots: ["shot-1.png", "docs/shot-2.webp"], worksWith: ["com.example.other"] };
+    assert.deepEqual(validateManifest({ ...good, ...listing }).errors, []);
+    assert.deepEqual(validateManifest({ ...good, icon: "emoji:🎯" }).errors, []);
+    assert.deepEqual(validateManifest({ ...good, icon: "icon.svg" }).errors, []);
+  });
+
+  test("explains bad listing fields", () => {
+    const { errors } = validateManifest({
+      ...good,
+      categories: ["themes", "ai", "ai", "home"],
+      keywords: Array.from({ length: 13 }, (_, i) => `k${i}`),
+      icon: "Target Icon",
+      color: "green",
+      banner: "../banner.png",
+      screenshots: ["notes.txt"],
+      worksWith: [good.id],
+    });
+    const text = errors.join("\n");
+    for (const part of ["at most 3 categories", 'unknown category "themes"', 'duplicate category "ai"', "at most 12 keywords", "icon must be", "color must be", "banner must be", 'screenshot "notes.txt"', "worksWith entry"]) assert.match(text, new RegExp(part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  });
+
+  test("suggests adding categories, and warns about images release uploads skip", () => {
+    assert.ok(validateManifest(good).warnings.some((w) => w.startsWith("categories is empty")));
+    const { warnings } = validateManifest({ ...good, categories: ["editor"], screenshots: ["docs/a.png"] }, { forRelease: true });
+    assert.ok(warnings.some((w) => w.includes("docs/a.png is in a folder")));
+  });
+
+  test("image paths and icons follow the app's rules", () => {
+    for (const ok of ["icon.png", "a/b.JPG", "x.webp"]) assert.ok(isImagePath(ok), ok);
+    for (const bad of ["", "/abs.png", "../up.png", ".hidden.png", "a/./b.png", "a\\b.png", "x.png?y", "doc.pdf", "c:x.png"]) assert.ok(!isImagePath(bad), bad);
+    for (const ok of ["", "palette", "circle-check-big", "emoji:🎨", "logo.svg"]) assert.ok(isValidIcon(ok), ok);
+    for (const bad of ["Palette", "emoji:", "emoji:a b", "two--dashes", "logo.bmp"]) assert.ok(!isValidIcon(bad), bad);
+    assert.deepEqual(listingImages({ icon: "icon.png", banner: "banner.png", screenshots: ["icon.png", "s.png"] }), ["icon.png", "banner.png", "s.png"]);
+    assert.deepEqual(listingImages({ icon: "emoji:x" }), []);
+  });
+
+  test("the registry checks listing fields and featured", () => {
+    const entry = { id: "com.a.b", name: "B", repo: "a/b", categories: ["appearance"], keywords: ["warm"], icon: "palette", color: "#c68d4d", featured: true };
+    assert.deepEqual(validateRegistry({ version: 1, plugins: [entry] }).errors, []);
+    const { errors } = validateRegistry({ version: 1, plugins: [{ ...entry, categories: ["nope"], featured: "yes", color: "#fff" }] });
+    assert.equal(errors.length, 3);
+  });
+
+  test("registryEntry copies the listing from the manifest and keeps featured", () => {
+    const entry = registryEntry({ ...good, categories: ["Productivity"], keywords: ["Goal", "goal"], icon: "icon.png", color: "#ABCDEF" }, { previous: { featured: true } });
+    assert.deepEqual(entry, { id: good.id, name: good.name, author: "Example", description: "Daily word goal", repo: good.repo, categories: ["productivity"], keywords: ["goal"], icon: "icon.png", color: "#abcdef", featured: true });
+    assert.equal(registryEntry(good, { previous: { featured: false } }).featured, undefined);
   });
 });
 

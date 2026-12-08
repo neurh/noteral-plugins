@@ -3,7 +3,7 @@
 Community plugins live on GitHub, with nothing to host and no Noteral account:
 
 - **Your repo** holds the code. Each version is a **GitHub Release** with `manifest.json` and `main.js` (and optionally `styles.css`) attached as assets.
-- **The registry** is [`registry/community-plugins.json`](../../registry/community-plugins.json) in the public plugin hub, [neurh/noteral-plugins](https://github.com/neurh/noteral-plugins). It's a list of `{ id, name, author, description, repo, tags }`. You get listed through a pull request once. After that, every new release reaches users as an update.
+- **The registry** is [`registry/community-plugins.json`](../../registry/community-plugins.json) in the public plugin hub, [neurh/noteral-plugins](https://github.com/neurh/noteral-plugins). It's a list of `{ id, name, author, description, repo, tags, categories, keywords, icon, color, featured }`. You get listed through a pull request once. After that, every new release reaches users as an update.
 
 The `noteral-plugin` CLI does the whole thing through the [GitHub CLI](https://cli.github.com). It's one file with no dependencies, and every plugin repo keeps a copy in `scripts/noteral-plugin.mjs`.
 
@@ -92,7 +92,7 @@ npm run submit -- --tags writing,stats
 `submit`:
 
 1. Reads your repo's **latest release** the way the app does: manifest asset, entry asset, sizes, matching `repo` and `id`. It stops if the release can't be installed.
-2. Builds your registry entry from the released `manifest.json`, then checks for id and repo conflicts with plugins that are already listed.
+2. Builds your registry entry from the released `manifest.json` (its `categories`, `keywords`, `icon` and `color` included), then checks for id and repo conflicts with plugins that are already listed.
 3. Forks `neurh/noteral-plugins` to your account if you can't push to it. It reuses an existing fork without touching your other branches.
 4. Commits the one-entry change to a `plugin/<id>` branch through the GitHub API, so no clone is needed, and opens the pull request with your permissions and a checklist. If that pull request is already open, it updates it.
 
@@ -122,7 +122,8 @@ Run `npm run release` again. That's all: no pull request.
 - An update that **adds permissions** marks them *new*, and the user must approve them again. An update with the same permissions installs in one click.
 - Saved data (`saveData`) survives updates. Changing `id` creates a different plugin, so don't.
 - Set `minAppVersion` when you start using a newer API. Older apps then show "requires Noteral x.y.z" instead of installing something that fails.
-- Changing the name, description or tags in the store means running `npm run submit` again, which opens an update pull request.
+- Changing the name, description, tags, categories, keywords, icon or colour in the store means running `npm run submit` again, which opens an update pull request. Banner and screenshots come from each release, so a new release updates them.
+- `featured` is set by registry maintainers only. Featured plugins head the Community tab; `submit` keeps the flag when it updates an entry.
 
 ## What the checks enforce
 
@@ -136,7 +137,8 @@ The CLI, the registry bot and the app share these rules. `sdk/cli/noteral-plugin
 | `permissions` | from the [list](manifest.md#permissions), no duplicates |
 | assets | `manifest.json` ≤ 256 KB, entry (top-level, default `main.js`) ≤ 2 MB, `styles.css` ≤ 512 KB |
 | repo | public, and the same as the manifest's `repo`; one plugin per repo |
-| registry entry | only `id, name, author, description, repo, tags`; ≤ 8 tags |
+| listing | ≤ 3 known `categories`, ≤ 12 `keywords` (≤ 32 chars), `icon` a Lucide name, `emoji:…` or bundle image, `color` `#rrggbb`, `banner` and ≤ 8 `screenshots` bundle images (≤ 3 MB each), ≤ 8 `worksWith` ids; see [manifest.json](manifest.md#fields) |
+| registry entry | only `id, name, author, description, repo, tags, categories, keywords, icon, color, featured`; ≤ 8 tags. Invalid listing fields are dropped by the app rather than hiding the plugin. |
 
 The bot also flags things for the human reviewer: minified or obfuscated code, `eval`, long embedded base64, network calls without the `network` permission (or the reverse), a repo owned by someone other than the pull request's author, and a missing license. It records the entry file's SHA-256 in its comment.
 

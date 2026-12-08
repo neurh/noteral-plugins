@@ -23,6 +23,9 @@ jobs:
         run: |
           entry="$(node -p "require('./manifest.json').entry || 'main.js'")"
           files="manifest.json $entry"; [ -f styles.css ] && files="$files styles.css"
+          # The icon, banner and screenshots at the top level, for the plugin store.
+          images="$(node -p "const m=require('./manifest.json');[m.icon,m.banner,...(m.screenshots||[])].filter(f=>typeof f==='string'&&/^[^/]+\\.(png|jpe?g|webp|gif|svg)$/i.test(f)&&!f.startsWith('emoji:')).join(' ')")"
+          for f in $images; do [ -f "$f" ] && files="$files $f"; done
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" $files --clobber
           else

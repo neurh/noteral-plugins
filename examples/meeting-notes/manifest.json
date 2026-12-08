@@ -7,6 +7,10 @@
   "author": "Noteral",
   "entry": "main.js",
   "permissions": ["editor.read", "editor.write", "pages.write", "ui.notify"],
+  "categories": ["templates", "productivity"],
+  "keywords": ["meeting", "agenda", "minutes", "action items"],
+  "icon": "users",
+  "color": "#4b7187",
   "contributes": {
     "commands": [
       {

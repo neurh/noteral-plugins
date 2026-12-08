@@ -7,6 +7,10 @@
   "author": "Noteral",
   "entry": "main.js",
   "permissions": ["editor.read", "ui.status", "ui.panel", "ui.modal", "settings.read", "settings.write"],
+  "categories": ["editor", "productivity"],
+  "keywords": ["word count", "reading time", "wpm"],
+  "icon": "book-open-text",
+  "color": "#2f8f6b",
   "contributes": {
     "statusItems": [{ "id": "reading-time", "label": "Reading time" }],
     "panels": [{ "id": "reading-stats", "title": "Reading stats" }],
