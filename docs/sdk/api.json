@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "2.3.6",
+  "sdkVersion": "2.3.7",
   "generatedFrom": "frontend/src/sdk-host/spec.ts",
   "tiers": {
     "read": "Ask mode and up",
@@ -46,7 +46,7 @@
     {
       "id": "navigation",
       "title": "Navigate",
-      "description": "Open pages, go back and forward, open Home.",
+      "description": "Open pages and web addresses, go back and forward, open Home.",
       "risk": "low"
     },
     {
@@ -1379,6 +1379,11 @@
             "type": "string",
             "description": "Emoji icon."
           },
+          "cover": {
+            "type": "string",
+            "description": "Cover, as for pages.setCover (a color, gradient, image URL or built-in cover).",
+            "maxLength": 2000
+          },
           "open": {
             "type": "boolean",
             "description": "Open it in a tab.",
@@ -1575,7 +1580,7 @@
     {
       "name": "pages.setCover",
       "summary": "Set a page's cover: a color, gradient, image URL or built-in cover, or \"\" to clear. Returns the stored value.",
-      "details": "Accepted: a hex color (\"#4b7187\"); any CSS color or linear-/radial-/conic-gradient (no url()); an http(s) image URL, plain or as url(…); an uploaded asset (/__assets/…); a built-in cover by name or value (\"Ocean wave\", \"image:ocean-wave\", \"gradient:first-light\") — see pages.listCovers; or a value read back from PageInfo.cover. Anything that can't be shown is rejected with an error instead of saving a blank cover, so a resolved call means the cover is visible.",
+      "details": "Accepted: a hex color (\"#4b7187\"); any CSS color or linear-/radial-/conic-gradient (no url()); an http(s) image URL, plain or as url(…); an uploaded asset (/__assets/…); a built-in cover by name or value (\"Ocean wave\", \"image:ocean-wave\", \"gradient:first-light\") — see pages.listCovers; or a value read back from PageInfo.cover. A web image is downloaded into the workspace (so it keeps working offline and when the site changes) unless save is false; the stored value is then an /__assets/… address. To find a photo for a topic, use web.searchImages and pass a result's url. The assistant can also pass an image file from its chat folder as \"sandbox:<path>\" (an image the user attached or one it made). Anything that can't be shown is rejected with an error instead of saving a blank cover, so a resolved call means the cover is visible.",
       "permission": "pages.write",
       "tier": "content",
       "callers": [
@@ -1594,6 +1599,11 @@
             "type": "string",
             "description": "Cover value.",
             "maxLength": 2000
+          },
+          "save": {
+            "type": "boolean",
+            "description": "Copy a web image into the workspace instead of linking to it.",
+            "default": true
           }
         },
         "required": [
@@ -5187,6 +5197,57 @@
       "returns": "void"
     },
     {
+      "name": "browser.open",
+      "summary": "Open a web address in the app's browser, in a new tab or an open one.",
+      "details": "The tab opens in the focused pane and comes to the front unless background is true. mode \"reader\" shows the page's readable text instead of the site. external opens the system browser instead. Plain words (no address) search the web with the browser's search engine. Returns the browser tab's id, which tabId accepts to reuse it.",
+      "permission": "navigation",
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "http(s) address, a bare domain (\"example.com\") or words to search.",
+            "maxLength": 4000,
+            "minLength": 1
+          },
+          "tabId": {
+            "type": "string",
+            "description": "A browser tab to load it in instead of a new tab (from an earlier browser.open or tabs.list)."
+          },
+          "background": {
+            "type": "boolean",
+            "description": "Open behind the current tab.",
+            "default": false
+          },
+          "mode": {
+            "type": "string",
+            "description": "How to show the page. Default: the browser's setting.",
+            "enum": [
+              "web",
+              "reader"
+            ]
+          },
+          "external": {
+            "type": "boolean",
+            "description": "Open in the system browser instead of the app.",
+            "default": false
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "{ tabId: string | null; url: string }",
+      "example": "await app.browser.open({ url: \"https://developer.mozilla.org\" });"
+    },
+    {
       "name": "tabs.list",
       "summary": "List open tabs (page tabs and Home tabs).",
       "permission": "navigation",
@@ -5372,6 +5433,7 @@
               "collections",
               "favorites",
               "recent",
+              "calendar",
               "trash"
             ]
           },
@@ -7352,6 +7414,53 @@
         "additionalProperties": false
       },
       "returns": "WebPage"
+    },
+    {
+      "name": "web.searchImages",
+      "summary": "Search openly licensed photos (free, no API key). Returns image URLs with size, creator and license.",
+      "details": "Uses Openverse with Wikimedia Commons as a fallback. orientation \"landscape\" suits page covers. Pass a result's url to pages.setCover, or put it in Markdown as an image. Credit the creator when the license asks for it.",
+      "permission": "network",
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "What the image should show, e.g. \"misty mountain lake\".",
+            "maxLength": 300,
+            "minLength": 1
+          },
+          "orientation": {
+            "type": "string",
+            "description": "Shape of the image.",
+            "enum": [
+              "any",
+              "landscape",
+              "portrait",
+              "square"
+            ],
+            "default": "any"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum results.",
+            "minimum": 1,
+            "maximum": 30,
+            "default": 8
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "WebImageSearchResult",
+      "example": "const { results } = await app.web.searchImages({ query: \"misty mountain lake\", orientation: \"landscape\" });\nawait app.pages.setCover({ pageId, cover: results[0].url });"
     },
     {
       "name": "network.request",

@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.6) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.7) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -53,13 +53,13 @@ Rules for agents writing plugins:
 - pages.recent({}) → PageInfo[] [pages.read] — List recently opened pages.
 - pages.backlinks({pageId}) → PageInfo[] [pages.read] — List pages that link to a page.
 - pages.trash({}) → PageInfo[] [pages.read] — List trashed pages.
-- pages.create({title?, parentId?, kind?, markdown?, icon?, open?}) → PageInfo [pages.write] — Create a page or folder, optionally with Markdown content.
+- pages.create({title?, parentId?, kind?, markdown?, icon?, cover?, open?}) → PageInfo [pages.write] — Create a page or folder, optionally with Markdown content.
 - pages.write({pageId, markdown}) → void [pages.write] — Replace a page's whole content with Markdown.
 - pages.edit({pageId?, edits}) → { replaced: number; blocksChanged?: number } [pages.write] — Change part of a page by find-and-replace, without resending the whole page.
 - pages.append({pageId, markdown}) → void [pages.write] — Append Markdown to the end of a page.
 - pages.rename({pageId, title}) → void [pages.write] — Rename a page.
 - pages.setIcon({pageId, icon}) → void [pages.write] — Set a page's icon (an emoji, or "" to clear).
-- pages.setCover({pageId, cover}) → { cover: string } [pages.write] — Set a page's cover: a color, gradient, image URL or built-in cover, or "" to clear. Returns the stored value.
+- pages.setCover({pageId, cover, save?}) → { cover: string } [pages.write] — Set a page's cover: a color, gradient, image URL or built-in cover, or "" to clear. Returns the stored value.
 - pages.listCovers({kind?}) → { value: string; name: string; kind: "color" | "gradient" | "image"; tags: string[] }[] [pages.read] — List the built-in covers (colors, gradients, photos) with the value to pass to pages.setCover.
 - pages.getBackground({pageId?}) → PageBackgroundInfo | null [pages.read] — Read the page's background (the layer behind the whole page, not the cover), or null.
 - pages.setBackground({pageId?, background}) → PageBackgroundInfo | null [pages.write] — Set the background behind a whole page: a color, gradient, image or animated ASCII scene (null clears).
@@ -105,6 +105,7 @@ Rules for agents writing plugins:
 - navigation.openHome({}) → void [navigation] — Open a Home tab.
 - navigation.back({}) → void [navigation] — Go back in history.
 - navigation.forward({}) → void [navigation] — Go forward in history.
+- browser.open({url, tabId?, background?, mode?, external?}) → { tabId: string | null; url: string } [navigation] — Open a web address in the app's browser, in a new tab or an open one.
 - tabs.list({}) → TabInfo[] [navigation] — List open tabs (page tabs and Home tabs).
 - tabs.close({tabId}) → void [navigation] — Close a tab.
 - layout.get({}) → LayoutInfo [layout] — Get panes, sidebars and their sizes.
@@ -155,6 +156,7 @@ Rules for agents writing plugins:
 - clipboard.writeText({text}) → void [clipboard] — Copy text to the clipboard.
 - web.search({query, limit?}) → WebSearchResult [network] — Search the web (free, no API key). Returns titles, URLs and snippets.
 - web.fetch({url, maxChars?}) → WebPage [network] — Fetch a web page and return its readable text, title and links.
+- web.searchImages({query, orientation?, limit?}) → WebImageSearchResult [network] — Search openly licensed photos (free, no API key). Returns image URLs with size, creator and license.
 - network.request({url, method?, headers?, body?, bodyEncoding?, timeoutMs?}) → HttpResponse [network] — Make an HTTP request (any method, headers and body) through the app.
 - sidebar.list({}) → SidebarInfo — List the right sidebar's tab groups (stacked panels) and every available tab.
 - sidebar.setTab({id, title, icon?, markdown?, actions?, html?, open?, split?, layer?}) → SidebarTabInfo [ui.panel] — Add or update a right-sidebar tab with Markdown (+ buttons) or a full HTML view.
@@ -272,7 +274,7 @@ Rules for agents writing plugins:
 - pages.write (high): Create, rename, move, rewrite and trash pages.
 - databases.read (medium): Read database schemas and rows.
 - databases.write (high): Create databases, add properties and add or edit rows.
-- navigation (low): Open pages, go back and forward, open Home.
+- navigation (low): Open pages and web addresses, go back and forward, open Home.
 - search.read (medium): Run full-text searches across the workspace.
 - ui.status (low): Show text and widgets in the status bar.
 - ui.rail (low): Add buttons to the left rail, and move or hide its buttons.

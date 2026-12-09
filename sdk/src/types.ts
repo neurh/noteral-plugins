@@ -514,6 +514,27 @@ export interface WebSearchResult {
   results: { title: string; url: string; snippet: string }[];
 }
 
+export interface WebImage {
+  title: string;
+  /** The image itself, ready for pages.setCover or Markdown. */
+  url: string;
+  /** A smaller copy for previews. */
+  thumbnail: string;
+  width: number;
+  height: number;
+  /** The page that describes the image (credit and license). */
+  pageUrl: string;
+  creator: string;
+  license: string;
+  source: string;
+}
+
+export interface WebImageSearchResult {
+  query: string;
+  engine: string;
+  results: WebImage[];
+}
+
 export interface WebPage {
   url: string;
   finalUrl: string;

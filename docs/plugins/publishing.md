@@ -160,4 +160,4 @@ The bot also flags things for the human reviewer: minified or obfuscated code, `
 
 ## Testing the store flow end to end
 
-Set the registry URL under *Community → Registry source*. Then start Noteral with `NOTERAL_GITHUB_BASE` (release downloads, default `https://github.com`) and `NOTERAL_GITHUB_API` (release notes, default `https://api.github.com`) pointing at a mirror or a local mock. `NOTERAL_GITHUB_API` also redirects `noteral-plugin`'s release checks and the registry bot.
+Start Noteral with `NOTERAL_REGISTRY_URL` set to your test `community-plugins.json` (any http(s) URL), plus `NOTERAL_GITHUB_BASE` (release downloads, default `https://github.com`) and `NOTERAL_GITHUB_API` (release notes, default `https://api.github.com`) pointing at a mirror or a local mock. `NOTERAL_GITHUB_API` also redirects `noteral-plugin`'s release checks and the registry bot.

@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.6) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.7) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -53,13 +53,13 @@ Rules for agents writing plugins:
 - pages.recent({}) → PageInfo[] [pages.read] — List recently opened pages.
 - pages.backlinks({pageId}) → PageInfo[] [pages.read] — List pages that link to a page.
 - pages.trash({}) → PageInfo[] [pages.read] — List trashed pages.
-- pages.create({title?, parentId?, kind?, markdown?, icon?, open?}) → PageInfo [pages.write] — Create a page or folder, optionally with Markdown content.
+- pages.create({title?, parentId?, kind?, markdown?, icon?, cover?, open?}) → PageInfo [pages.write] — Create a page or folder, optionally with Markdown content.
 - pages.write({pageId, markdown}) → void [pages.write] — Replace a page's whole content with Markdown.
 - pages.edit({pageId?, edits}) → { replaced: number; blocksChanged?: number } [pages.write] — Change part of a page by find-and-replace, without resending the whole page.
 - pages.append({pageId, markdown}) → void [pages.write] — Append Markdown to the end of a page.
 - pages.rename({pageId, title}) → void [pages.write] — Rename a page.
 - pages.setIcon({pageId, icon}) → void [pages.write] — Set a page's icon (an emoji, or "" to clear).
-- pages.setCover({pageId, cover}) → { cover: string } [pages.write] — Set a page's cover: a color, gradient, image URL or built-in cover, or "" to clear. Returns the stored value.
+- pages.setCover({pageId, cover, save?}) → { cover: string } [pages.write] — Set a page's cover: a color, gradient, image URL or built-in cover, or "" to clear. Returns the stored value.
 - pages.listCovers({kind?}) → { value: string; name: string; kind: "color" | "gradient" | "image"; tags: string[] }[] [pages.read] — List the built-in covers (colors, gradients, photos) with the value to pass to pages.setCover.
 - pages.getBackground({pageId?}) → PageBackgroundInfo | null [pages.read] — Read the page's background (the layer behind the whole page, not the cover), or null.
 - pages.setBackground({pageId?, background}) → PageBackgroundInfo | null [pages.write] — Set the background behind a whole page: a color, gradient, image or animated ASCII scene (null clears).
@@ -105,6 +105,7 @@ Rules for agents writing plugins:
 - navigation.openHome({}) → void [navigation] — Open a Home tab.
 - navigation.back({}) → void [navigation] — Go back in history.
 - navigation.forward({}) → void [navigation] — Go forward in history.
+- browser.open({url, tabId?, background?, mode?, external?}) → { tabId: string | null; url: string } [navigation] — Open a web address in the app's browser, in a new tab or an open one.
 - tabs.list({}) → TabInfo[] [navigation] — List open tabs (page tabs and Home tabs).
 - tabs.close({tabId}) → void [navigation] — Close a tab.
 - layout.get({}) → LayoutInfo [layout] — Get panes, sidebars and their sizes.
@@ -155,6 +156,7 @@ Rules for agents writing plugins:
 - clipboard.writeText({text}) → void [clipboard] — Copy text to the clipboard.
 - web.search({query, limit?}) → WebSearchResult [network] — Search the web (free, no API key). Returns titles, URLs and snippets.
 - web.fetch({url, maxChars?}) → WebPage [network] — Fetch a web page and return its readable text, title and links.
+- web.searchImages({query, orientation?, limit?}) → WebImageSearchResult [network] — Search openly licensed photos (free, no API key). Returns image URLs with size, creator and license.
 - network.request({url, method?, headers?, body?, bodyEncoding?, timeoutMs?}) → HttpResponse [network] — Make an HTTP request (any method, headers and body) through the app.
 - sidebar.list({}) → SidebarInfo — List the right sidebar's tab groups (stacked panels) and every available tab.
 - sidebar.setTab({id, title, icon?, markdown?, actions?, html?, open?, split?, layer?}) → SidebarTabInfo [ui.panel] — Add or update a right-sidebar tab with Markdown (+ buttons) or a full HTML view.
@@ -272,7 +274,7 @@ Rules for agents writing plugins:
 - pages.write (high): Create, rename, move, rewrite and trash pages.
 - databases.read (medium): Read database schemas and rows.
 - databases.write (high): Create databases, add properties and add or edit rows.
-- navigation (low): Open pages, go back and forward, open Home.
+- navigation (low): Open pages and web addresses, go back and forward, open Home.
 - search.read (medium): Run full-text searches across the workspace.
 - ui.status (low): Show text and widgets in the status bar.
 - ui.rail (low): Add buttons to the left rail, and move or hide its buttons.
@@ -308,7 +310,7 @@ Rules for agents writing plugins:
 <!-- docs/plugins/README.md -->
 # Writing Noteral plugins
 
-Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.6**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
+Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.7**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
 
 - **[Manifest](manifest.md)**: every `manifest.json` field
 - **[Extending the interface](ui.md)**: sidebar tabs, status-bar widgets, custom blocks, custom page types, Home, appearance layers, testing
@@ -1411,7 +1413,7 @@ The bot also flags things for the human reviewer: minified or obfuscated code, `
 
 ## Testing the store flow end to end
 
-Set the registry URL under *Community → Registry source*. Then start Noteral with `NOTERAL_GITHUB_BASE` (release downloads, default `https://github.com`) and `NOTERAL_GITHUB_API` (release notes, default `https://api.github.com`) pointing at a mirror or a local mock. `NOTERAL_GITHUB_API` also redirects `noteral-plugin`'s release checks and the registry bot.
+Start Noteral with `NOTERAL_REGISTRY_URL` set to your test `community-plugins.json` (any http(s) URL), plus `NOTERAL_GITHUB_BASE` (release downloads, default `https://github.com`) and `NOTERAL_GITHUB_API` (release notes, default `https://api.github.com`) pointing at a mirror or a local mock. `NOTERAL_GITHUB_API` also redirects `noteral-plugin`'s release checks and the registry bot.
 
 ---
 
@@ -1642,7 +1644,7 @@ Point coding agents at [`docs/sdk/llms.txt`](sdk/llms.txt) (index plus every met
 ---
 
 <!-- Generated by scripts/build-sdk.mjs from frontend/src/sdk-host/spec.ts. Do not edit. -->
-# App API reference (SDK 2.3.6)
+# App API reference (SDK 2.3.7)
 
 Every method below is callable from plugins as `this.app.<namespace>.<method>(params)` and,
 where marked, by the in-app assistant as a tool named `<namespace>_<method>`.
@@ -1660,6 +1662,7 @@ All methods take one params object and return a promise.
 - [`databases`](#databases)
 - [`workspaces`](#workspaces)
 - [`navigation`](#navigation)
+- [`browser`](#browser)
 - [`tabs`](#tabs)
 - [`layout`](#layout)
 - [`search`](#search)
@@ -2120,6 +2123,7 @@ Create a page or folder, optionally with Markdown content.
 | `kind` | `"page" \| "folder"` |  | Item kind. |
 | `markdown` | `string` |  | Markdown. Headings, lists, checklists (- [ ]), quotes, code fences, tables and images are supported. |
 | `icon` | `string` |  | Emoji icon. |
+| `cover` | `string` |  | Cover, as for pages.setCover (a color, gradient, image URL or built-in cover). |
 | `open` | `boolean` |  | Open it in a tab. Default `true`. |
 
 ```ts
@@ -2191,7 +2195,7 @@ Set a page's icon (an emoji, or "" to clear).
 
 Set a page's cover: a color, gradient, image URL or built-in cover, or "" to clear. Returns the stored value.
 
-Accepted: a hex color ("#4b7187"); any CSS color or linear-/radial-/conic-gradient (no url()); an http(s) image URL, plain or as url(…); an uploaded asset (/__assets/…); a built-in cover by name or value ("Ocean wave", "image:ocean-wave", "gradient:first-light") — see pages.listCovers; or a value read back from PageInfo.cover. Anything that can't be shown is rejected with an error instead of saving a blank cover, so a resolved call means the cover is visible.
+Accepted: a hex color ("#4b7187"); any CSS color or linear-/radial-/conic-gradient (no url()); an http(s) image URL, plain or as url(…); an uploaded asset (/__assets/…); a built-in cover by name or value ("Ocean wave", "image:ocean-wave", "gradient:first-light") — see pages.listCovers; or a value read back from PageInfo.cover. A web image is downloaded into the workspace (so it keeps working offline and when the site changes) unless save is false; the stored value is then an /__assets/… address. To find a photo for a topic, use web.searchImages and pass a result's url. The assistant can also pass an image file from its chat folder as "sandbox:<path>" (an image the user attached or one it made). Anything that can't be shown is rejected with an error instead of saving a blank cover, so a resolved call means the cover is visible.
 
 **Permission:** `pages.write` · **Returns:** `{ cover: string }` · **Callers:** plugins, assistant · **Assistant modes:** Edit, Creator
 
@@ -2199,6 +2203,7 @@ Accepted: a hex color ("#4b7187"); any CSS color or linear-/radial-/conic-gradie
 | --- | --- | --- | --- |
 | `pageId` | `string` | yes | Page id. |
 | `cover` | `string` | yes | Cover value. |
+| `save` | `boolean` |  | Copy a web image into the workspace instead of linking to it. Default `true`. |
 
 ### `pages.listCovers`
 
@@ -2874,6 +2879,28 @@ Go forward in history.
 
 No parameters.
 
+## browser
+
+### `browser.open`
+
+Open a web address in the app's browser, in a new tab or an open one.
+
+The tab opens in the focused pane and comes to the front unless background is true. mode "reader" shows the page's readable text instead of the site. external opens the system browser instead. Plain words (no address) search the web with the browser's search engine. Returns the browser tab's id, which tabId accepts to reuse it.
+
+**Permission:** `navigation` · **Returns:** `{ tabId: string | null; url: string }` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `url` | `string` | yes | http(s) address, a bare domain ("example.com") or words to search. |
+| `tabId` | `string` |  | A browser tab to load it in instead of a new tab (from an earlier browser.open or tabs.list). |
+| `background` | `boolean` |  | Open behind the current tab. Default `false`. |
+| `mode` | `"web" \| "reader"` |  | How to show the page. Default: the browser's setting. |
+| `external` | `boolean` |  | Open in the system browser instead of the app. Default `false`. |
+
+```ts
+await app.browser.open({ url: "https://developer.mozilla.org" });
+```
+
 ## tabs
 
 ### `tabs.list`
@@ -2948,7 +2975,7 @@ Show/hide the sidebars and rail, resize them, or switch their tabs.
 | `railOpen` | `boolean` |  | Show the rail. |
 | `leftWidth` | `number` |  | Left sidebar width (220–420). |
 | `rightWidth` | `number` |  | Right sidebar width (240–440). |
-| `leftTab` | `"tree" \| "collections" \| "favorites" \| "recent" \| "trash"` |  | Left sidebar tab. |
+| `leftTab` | `"tree" \| "collections" \| "favorites" \| "recent" \| "calendar" \| "trash"` |  | Left sidebar tab. |
 | `rightTab` | `"outline" \| "blocks" \| "backlinks" \| "graph" \| "info" \| "assistant"` |  | Right sidebar tab. |
 
 ### `layout.openOverlay`
@@ -3635,6 +3662,25 @@ Fetch a web page and return its readable text, title and links.
 | --- | --- | --- | --- |
 | `url` | `string` | yes | http(s) URL. |
 | `maxChars` | `number` |  | Maximum characters of text. Default `20000`. |
+
+### `web.searchImages`
+
+Search openly licensed photos (free, no API key). Returns image URLs with size, creator and license.
+
+Uses Openverse with Wikimedia Commons as a fallback. orientation "landscape" suits page covers. Pass a result's url to pages.setCover, or put it in Markdown as an image. Credit the creator when the license asks for it.
+
+**Permission:** `network` · **Returns:** `WebImageSearchResult` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
+
+| Param | Type | Required | Notes |
+| --- | --- | --- | --- |
+| `query` | `string` | yes | What the image should show, e.g. "misty mountain lake". |
+| `orientation` | `"any" \| "landscape" \| "portrait" \| "square"` |  | Shape of the image. Default `"any"`. |
+| `limit` | `number` |  | Maximum results. Default `8`. |
+
+```ts
+const { results } = await app.web.searchImages({ query: "misty mountain lake", orientation: "landscape" });
+await app.pages.setCover({ pageId, cover: results[0].url });
+```
 
 ## network
 
@@ -5096,7 +5142,7 @@ Subscribe with `this.registerEvent(name, handler)`. Events are only computed whi
 | `pages.write` | high | **Change pages.** Create, rename, move, rewrite and trash pages. |
 | `databases.read` | medium | **Read databases.** Read database schemas and rows. |
 | `databases.write` | high | **Change databases.** Create databases, add properties and add or edit rows. |
-| `navigation` | low | **Navigate.** Open pages, go back and forward, open Home. |
+| `navigation` | low | **Navigate.** Open pages and web addresses, go back and forward, open Home. |
 | `search.read` | medium | **Search.** Run full-text searches across the workspace. |
 | `ui.status` | low | **Status bar.** Show text and widgets in the status bar. |
 | `ui.rail` | low | **Rail buttons.** Add buttons to the left rail, and move or hide its buttons. |
@@ -5637,6 +5683,27 @@ export interface WebSearchResult {
   query: string;
   engine: string;
   results: { title: string; url: string; snippet: string }[];
+}
+
+export interface WebImage {
+  title: string;
+  /** The image itself, ready for pages.setCover or Markdown. */
+  url: string;
+  /** A smaller copy for previews. */
+  thumbnail: string;
+  width: number;
+  height: number;
+  /** The page that describes the image (credit and license). */
+  pageUrl: string;
+  creator: string;
+  license: string;
+  source: string;
+}
+
+export interface WebImageSearchResult {
+  query: string;
+  engine: string;
+  results: WebImage[];
 }
 
 export interface WebPage {
