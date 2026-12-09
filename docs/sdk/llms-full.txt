@@ -1477,7 +1477,7 @@ Work and answer are kept apart:
 - **Thinking.** A live thinking step streams the last lines of the model's reasoning with its own timer. Before the first token there is a small thinking loader.
 - **Answer.** The final text is rendered on its own as Markdown (tables, code, links), below the timeline.
 - **Changes.** If the reply changed anything (pages created, blocks rewritten, styles set, plugins installed), a *Changes* list follows the answer, with links to the pages it touched.
-- **Files.** When you ask for a file (a CSV export, a script, an SVG, a zip…), the assistant hands it over with `assistant.showFiles`, and each file appears as a card under the answer: type, size, a short peek for text and images, an **open** button and **Download**. Several files form one group with **Download all as zip**. See [Files and the sandbox](#files-and-the-sandbox).
+- **Files.** When you ask for a file (a CSV export, a script, an SVG, a zip…), the assistant hands it over with `assistant.showFiles`, and each file appears as a card under the answer: type, size, an **open** button and **Download**. Click a card to preview the file in the file viewer. Several files form one group with **Download all as zip**. See [Files and the sandbox](#files-and-the-sandbox).
 - **Sources.** Every web page the assistant searched or read is listed as a source card (pages it actually read come first), with the site and title. Search steps show the hosts as chips.
 
 ### When a request fails
