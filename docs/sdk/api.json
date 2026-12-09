@@ -1,5 +1,5 @@
 {
-  "sdkVersion": "2.3.7",
+  "sdkVersion": "2.3.8",
   "generatedFrom": "frontend/src/sdk-host/spec.ts",
   "tiers": {
     "read": "Ask mode and up",
@@ -11457,6 +11457,20 @@
                   "description": "Markdown (text, note, shape).",
                   "maxLength": 20000
                 },
+                "shape": {
+                  "type": "string",
+                  "description": "Shape cards: the outline — rounded/rect (step), ellipse (start/end), diamond (decision), parallelogram (input/output), cylinder (database), hexagon (preparation), triangle.",
+                  "enum": [
+                    "rect",
+                    "rounded",
+                    "ellipse",
+                    "diamond",
+                    "triangle",
+                    "hexagon",
+                    "parallelogram",
+                    "cylinder"
+                  ]
+                },
                 "title": {
                   "type": "string",
                   "description": "Title (link, embed, image).",
@@ -11595,6 +11609,20 @@
                   "type": "string",
                   "description": "Markdown. Keep notes short (under ~25 words); a card can hold a heading and bullets.",
                   "maxLength": 20000
+                },
+                "shape": {
+                  "type": "string",
+                  "description": "Shape cards: the outline — rounded/rect (step), ellipse (start/end), diamond (decision), parallelogram (input/output), cylinder (database), hexagon (preparation), triangle. Implies kind shape.",
+                  "enum": [
+                    "rect",
+                    "rounded",
+                    "ellipse",
+                    "diamond",
+                    "triangle",
+                    "hexagon",
+                    "parallelogram",
+                    "cylinder"
+                  ]
                 },
                 "color": {
                   "type": "string",
@@ -11751,6 +11779,20 @@
                 "description": "Markdown (text, note, shape).",
                 "maxLength": 20000
               },
+              "shape": {
+                "type": "string",
+                "description": "Shape cards: the outline — rounded/rect (step), ellipse (start/end), diamond (decision), parallelogram (input/output), cylinder (database), hexagon (preparation), triangle.",
+                "enum": [
+                  "rect",
+                  "rounded",
+                  "ellipse",
+                  "diamond",
+                  "triangle",
+                  "hexagon",
+                  "parallelogram",
+                  "cylinder"
+                ]
+              },
               "title": {
                 "type": "string",
                 "description": "Title.",
@@ -11896,6 +11938,249 @@
         "additionalProperties": false
       },
       "returns": "string"
+    },
+    {
+      "name": "canvas.listTemplates",
+      "summary": "List the canvas templates: the built-in ones and the user's own.",
+      "details": "The same list as the canvas's Templates menu (hidden built-ins are left out). `source` is \"builtin\", \"user\" (saved from a selection) or \"assistant\".",
+      "permission": null,
+      "tier": "read",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "returns": "CanvasTemplateInfo[]"
+    },
+    {
+      "name": "canvas.insertTemplate",
+      "summary": "Drop a template's cards onto a canvas.",
+      "details": "The cards get new ids and land in free space near the middle of the view, or centred on x/y. They are selected and shown. One undo step. Returns the new card ids.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "pageId": {
+            "type": "string",
+            "description": "Canvas page id. Defaults to the canvas used most recently."
+          },
+          "template": {
+            "type": "string",
+            "description": "Template id from canvas.listTemplates.",
+            "maxLength": 64
+          },
+          "x": {
+            "type": "number",
+            "description": "Centre x in canvas units."
+          },
+          "y": {
+            "type": "number",
+            "description": "Centre y in canvas units."
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "string[]",
+      "example": "const [first] = await app.canvas.listTemplates();\nawait app.canvas.insertTemplate({ template: first.id });"
+    },
+    {
+      "name": "canvas.saveTemplate",
+      "summary": "Save a canvas template the user can drop on any canvas from the Templates menu.",
+      "details": "Give the template its cards one of three ways: `cardIds` copies those cards from the canvas (groups bring their contents, lines between them come too); `cards` (+ `layout`, `links`) describes new cards exactly like canvas.build, without touching the canvas; neither copies the selection, or the whole canvas when nothing is selected. Good templates are reusable: headings, prompts and empty slots (\"Goal: …\"), not one-off content. With `id` (a template you or the user saved earlier) it is replaced; with `id` and no cards only the name and description change. Returns the template id.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": false,
+      "params": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Template name, as shown in the menu.",
+            "maxLength": 80
+          },
+          "description": {
+            "type": "string",
+            "description": "One line on what it is for.",
+            "maxLength": 240
+          },
+          "id": {
+            "type": "string",
+            "description": "Replace this saved template instead of adding one.",
+            "maxLength": 64
+          },
+          "pageId": {
+            "type": "string",
+            "description": "Canvas to copy cards from. Defaults to the canvas used most recently."
+          },
+          "cardIds": {
+            "type": "array",
+            "description": "Cards to copy from the canvas.",
+            "items": {
+              "type": "string",
+              "description": "Card id.",
+              "maxLength": 40
+            },
+            "maxItems": 400
+          },
+          "layout": {
+            "type": "string",
+            "description": "How new cards are arranged.",
+            "enum": [
+              "mindmap",
+              "flow",
+              "grid",
+              "columns",
+              "timeline"
+            ],
+            "default": "grid"
+          },
+          "cards": {
+            "type": "array",
+            "description": "New cards.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string",
+                  "description": "Your short name for this card (unique in the call).",
+                  "maxLength": 40
+                },
+                "kind": {
+                  "type": "string",
+                  "description": "Card kind.",
+                  "enum": [
+                    "note",
+                    "card",
+                    "shape",
+                    "todo"
+                  ],
+                  "default": "note"
+                },
+                "text": {
+                  "type": "string",
+                  "description": "Markdown. Keep notes short (under ~25 words); a card can hold a heading and bullets.",
+                  "maxLength": 20000
+                },
+                "shape": {
+                  "type": "string",
+                  "description": "Shape cards: the outline — rounded/rect (step), ellipse (start/end), diamond (decision), parallelogram (input/output), cylinder (database), hexagon (preparation), triangle. Implies kind shape.",
+                  "enum": [
+                    "rect",
+                    "rounded",
+                    "ellipse",
+                    "diamond",
+                    "triangle",
+                    "hexagon",
+                    "parallelogram",
+                    "cylinder"
+                  ]
+                },
+                "color": {
+                  "type": "string",
+                  "description": "A tone (gray, brown, orange, yellow, green, blue, purple, pink, red) or #rrggbb.",
+                  "maxLength": 20
+                },
+                "parent": {
+                  "type": "string",
+                  "description": "Key of a new card, or id of an existing card, this one hangs off (drawn as a line).",
+                  "maxLength": 40
+                },
+                "group": {
+                  "type": "string",
+                  "description": "Column label, for layout columns.",
+                  "maxLength": 80
+                }
+              },
+              "required": [
+                "text"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 80
+          },
+          "links": {
+            "type": "array",
+            "description": "Extra lines between cards (new keys or existing ids).",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "description": "Key or id the line starts at.",
+                  "maxLength": 40
+                },
+                "to": {
+                  "type": "string",
+                  "description": "Key or id it points to.",
+                  "maxLength": 40
+                },
+                "label": {
+                  "type": "string",
+                  "description": "1–3 words on the line.",
+                  "maxLength": 60
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            },
+            "maxItems": 200
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "string",
+      "example": "const id = await app.canvas.saveTemplate({\n  name: \"Weekly review\",\n  layout: \"columns\",\n  cards: [\n    { key: \"w\", group: \"Wins\", text: \"What went well?\" },\n    { key: \"l\", group: \"Lessons\", text: \"What did I learn?\" },\n    { key: \"n\", group: \"Next week\", kind: \"todo\", text: \"Top priority\\nSecond priority\" },\n  ],\n});"
+    },
+    {
+      "name": "canvas.removeTemplate",
+      "summary": "Delete one of the user's canvas templates, or hide a built-in one from the Templates menu.",
+      "details": "Cards already placed from the template stay. Hidden built-ins come back from the Templates menu.",
+      "permission": "canvas",
+      "tier": "content",
+      "callers": [
+        "plugin",
+        "assistant"
+      ],
+      "confirm": true,
+      "params": {
+        "type": "object",
+        "properties": {
+          "template": {
+            "type": "string",
+            "description": "Template id from canvas.listTemplates.",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "template"
+        ],
+        "additionalProperties": false
+      },
+      "returns": "void"
     },
     {
       "name": "home.listViews",

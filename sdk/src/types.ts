@@ -904,6 +904,9 @@ export interface CardTypeInfo {
   owner: ContributionOwnerInfo;
 }
 
+/** The outline of a shape card. */
+export type CanvasShapeKind = "rect" | "rounded" | "ellipse" | "diamond" | "triangle" | "hexagon" | "parallelogram" | "cylinder";
+
 /** A card kind on a canvas. "custom" cards come from canvas.registerCardType. "draw" is a freehand stroke. */
 export type CanvasCardKind = "text" | "note" | "shape" | "page" | "image" | "link" | "embed" | "group" | "draw" | "custom" | "icon";
 
@@ -917,6 +920,8 @@ export interface CanvasCardInfo {
   height: number;
   /** Markdown text of text, note and shape cards. */
   text?: string;
+  /** Shape cards: the outline. */
+  shape?: CanvasShapeKind;
   /** A palette tone ("gray", "blue", …) or a hex color. */
   color?: string;
   /** Page cards: the page shown. */
@@ -959,6 +964,8 @@ export interface CanvasBuildCard {
   key: string;
   kind?: "note" | "card" | "shape" | "todo";
   text: string;
+  /** Shape cards: the outline (default "rounded"). */
+  shape?: CanvasShapeKind;
   color?: string;
   /** A new card's key or an existing card's id: this card hangs off it, with a line. */
   parent?: string;
@@ -978,10 +985,24 @@ export interface CanvasBuildResult {
   skipped?: string[];
 }
 
+/** A canvas template (canvas.listTemplates). */
+export interface CanvasTemplateInfo {
+  id: string;
+  name: string;
+  description: string;
+  /** Built-in templates can be hidden but not changed. */
+  builtIn: boolean;
+  source: "builtin" | "user" | "assistant";
+  /** How many cards it drops. */
+  cards: number;
+}
+
 /** A card to add with canvas.addCards. Omitted position = a free spot near the middle of the view. */
 export interface CanvasCardInput {
   type: "text" | "note" | "shape" | "page" | "link" | "embed" | "image" | "group" | "custom" | "icon";
   text?: string;
+  /** Shape cards: the outline (default "rounded"). */
+  shape?: CanvasShapeKind;
   title?: string;
   url?: string;
   pageId?: string;
@@ -1002,6 +1023,8 @@ export interface CanvasCardInput {
 /** Fields canvas.updateCard can change. */
 export interface CanvasCardPatch {
   text?: string;
+  /** Shape cards: a new outline. */
+  shape?: CanvasShapeKind;
   title?: string;
   url?: string;
   label?: string;
