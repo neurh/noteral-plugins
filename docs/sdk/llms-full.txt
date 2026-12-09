@@ -1,6 +1,6 @@
 # Noteral plugin SDK
 
-> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.5) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
+> Noteral is a local-first notes app. Plugins are sandboxed iframes that call a versioned App API (SDK 2.3.6) over postMessage. A plugin is a manifest.json + one bundled main.js (+ optional styles.css), published as a GitHub Release and listed in the community registry.
 
 Rules for agents writing plugins:
 - Extend `Plugin`, put setup in `onload()`, and finish main.js with `register(MyPlugin)`. Use `this.addCommand`, `this.registerEvent`, `this.registerInterval` so cleanup is automatic.
@@ -308,7 +308,7 @@ Rules for agents writing plugins:
 <!-- docs/plugins/README.md -->
 # Writing Noteral plugins
 
-Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.5**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
+Noteral plugins are small JavaScript bundles that run in a sandboxed iframe and talk to the app through a versioned API (**SDK 2.3.6**). A plugin can read and edit pages (blocks, text, formatting, the cursor and selection), query and reshape databases (views, filters, sorts, properties), add commands with keyboard shortcuts, sidebar tabs, status-bar widgets, editor blocks, page-tree item types and Home widgets, restyle the app, call the network (including a local server with `network.local`), keep private data in its own storage, add `@`-style suggestion menus to the editor, expose an API to other plugins, and react to page lifecycle events. It can do only what its manifest declares and the user approved.
 
 - **[Manifest](manifest.md)**: every `manifest.json` field
 - **[Extending the interface](ui.md)**: sidebar tabs, status-bar widgets, custom blocks, custom page types, Home, appearance layers, testing
@@ -1124,7 +1124,7 @@ Set `command` on a text widget to run one of your commands when it's clicked. Th
 
 ## Rail buttons
 
-The rail is the narrow strip of buttons on the far left. Its built-in buttons have the keys `builtin:tree` (page tree), `builtin:browser`, `builtin:graph` (graph view), `builtin:today` (today's daily note), `builtin:plugins`, `builtin:settings` and `builtin:workspaces`, in a top and a bottom group. With `ui.rail` a plugin can add up to 6 buttons of its own and move or hide any button:
+The rail is the narrow strip of buttons on the far left. Its built-in buttons have the keys `builtin:tree` (page tree), `builtin:browser`, `builtin:graph` (graph view), `builtin:today` (today's daily note), `builtin:terminal` (a system terminal tab), `builtin:plugins`, `builtin:settings` and `builtin:workspaces`, in a top and a bottom group. With `ui.rail` a plugin can add up to 6 buttons of its own and move or hide any button:
 
 ```ts
 // a button that shows one of your sidebar tabs (pressed while it is open; a second click hides the sidebar):
@@ -1487,7 +1487,22 @@ Work and answer are kept apart:
 
 Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, where the assistant can make, unpack and convert files without touching your notes or anything else on your computer. It is deleted with the chat. Files you attach to a message are copied into `uploads/` there, so "unzip the file I attached" or "turn this CSV into JSON" works directly.
 
-**Commands.** `sandbox.run({ command, stdin? })` runs a command line in the sandbox, and `sandbox.write({ path, content, encoding? })` writes a file (text, or base64 for binary). The commands are built into Noteral, not your system shell: no program on your computer is started, and a path can never leave the folder (absolute paths, `..`, and links that point outside are refused, and archives can't unpack outside it). They work the same on Linux, macOS and Windows:
+**Commands.** `sandbox.run({ command, stdin?, shell?, timeout? })` runs a command line with the chat's folder as its working directory, and `sandbox.write({ path, content, encoding? })` writes a file (text, or base64 for binary). `sandbox.run` has two shells:
+
+- **System** (`shell: "system"`, the default when your computer has a shell): your real shell — `$SHELL` (bash, zsh, dash…) or `/bin/sh -c` on Linux and macOS, PowerShell (or `cmd` when it is missing) on Windows. Every program you have installed works, and the network is on, so the assistant can `curl` or `wget` files, `git clone` a repository, or install packages *into the folder*: `python3 -m venv .venv && .venv/bin/pip install pandas`, `pip install --target lib …`, `npm install …`, a downloaded binary in `bin/`. The command runs non-interactively (no terminal, no prompts), its output streams into the reply while it runs, and it stops after 10 minutes unless the assistant sets `timeout` (up to an hour). **Stop** ends it and everything it started.
+- **Built-in** (`shell: "builtin"`): commands built into Noteral. No program on your computer is started, there is no network, and a path can never leave the folder (absolute paths, `..`, and links that point outside are refused, and archives can't unpack outside it). They work the same on every system and need no approval, so the assistant uses them for quick looks at files.
+
+**How the system shell is held to the folder.** `HOME`, `TMPDIR` and the package-manager caches (pip, npm, yarn, Go, Cargo…) point inside the folder (in `.home/` and `.tmp/`, which the file viewer doesn't list). Environment variables that look like tokens, keys or passwords, your provider API keys, the SSH agent and session buses are not passed on. Beyond that it depends on the system:
+
+| System | Confinement |
+| --- | --- |
+| Linux with [bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`) installed | The command sees the whole system read-only, with your home folder, mounted drives (`/media`, `/mnt`), Noteral's data folder and any workspace folders hidden, and `/tmp` empty. Only the chat's folder can be written. Programs in `~/.local/bin`, `~/.cargo/bin`, `~/go/bin` and similar stay usable (read-only). `sudo` and system-wide installs fail. |
+| macOS | `sandbox-exec` with a profile to the same effect: writes only inside the chat's folder, your home folder and Noteral's data unreadable. |
+| Linux without bubblewrap, Windows, others | **Not confined.** The command runs with your user account's full access to files; only the working directory and the environment point at the folder. The approval card says so in red. |
+
+**Approval.** Before each system command, the reply shows a card with the command, the folder it runs in and the confinement line, with **Run**, **Always in this chat** and **Decline** (Esc). *Settings → Assistant → Behaviour → Commands on your computer* picks *Ask before each command* (the default), *Run without asking*, or *Built-in commands only* (the assistant isn't offered the system shell at all). Built-in commands and `sandbox.write` never ask.
+
+The built-in commands:
 
 - Files: `ls`, `tree`, `find`, `stat`, `du`, `file`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `cd`, `pwd`
 - Text: `cat`, `read` (line ranges), `head`, `tail`, `wc`, `grep`, `sort`, `uniq`, `cut`, `tr`, `replace`, `diff`, `echo`, `seq`, `write`, `append`, `tee`
@@ -1495,9 +1510,9 @@ Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, 
 - Data: `csv2json`, `json2csv`, `json` (pretty-print or pick a path), `base64`, `xxd`, `sha256sum`, `md5sum`
 - `help` lists them all with their options.
 
-Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work. Output is capped at 48 KB per command, and a command stops after two minutes. A single file can be up to 100 MB, and a chat can hold up to 10,000 files and folders; there is no limit on the folder's total size. When a limit is hit, the error says which one, so the assistant can clean up and continue.
+Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work, and a built-in command stops after two minutes. Output is capped at 48 KB per command on either shell (the start and the end are kept). A single file can be up to 100 MB, and a chat can hold up to 10,000 files and folders for the built-in commands; there is no limit on the folder's total size. When a limit is hit, the error says which one, so the assistant can clean up and continue.
 
-Sandbox tools are offered in every mode and need no approval, since they can only touch this chat's folder. They appear in the reply's timeline as terminal steps with the command and its output.
+Sandbox tools are offered in every mode. They appear in the reply's timeline as terminal steps with the command and its output; system commands carry a *system* tag, and the files a command added, changed or removed are listed under it.
 
 **Handing files over.** `assistant.showFiles` takes either inline files (`{ name, content, encoding, mimeType, description }`, up to 8 MB each) or sandbox paths (`{ path, description }`, any size within the limits; a folder is handed over as a zip). Up to 10 files per call.
 
@@ -1627,7 +1642,7 @@ Point coding agents at [`docs/sdk/llms.txt`](sdk/llms.txt) (index plus every met
 ---
 
 <!-- Generated by scripts/build-sdk.mjs from frontend/src/sdk-host/spec.ts. Do not edit. -->
-# App API reference (SDK 2.3.5)
+# App API reference (SDK 2.3.6)
 
 Every method below is callable from plugins as `this.app.<namespace>.<method>(params)` and,
 where marked, by the in-app assistant as a tool named `<namespace>_<method>`.
@@ -3856,7 +3871,7 @@ Show, hide, move, reorder or resize one status bar item (built-in or custom).
 
 List the rail buttons (built-in and added by plugins or layers) with where each shows now: group, order, position and whether it is hidden.
 
-Built-in keys: builtin:tree (page tree), builtin:browser, builtin:graph (graph view), builtin:today (today's daily note), builtin:plugins, builtin:settings, builtin:workspaces. Added buttons use their contribution key ("plugin:<plugin id>:<id>"). Order is top group first, then bottom, then hidden buttons.
+Built-in keys: builtin:tree (page tree), builtin:browser, builtin:graph (graph view), builtin:today (today's daily note), builtin:terminal (a system terminal tab), builtin:plugins, builtin:settings, builtin:workspaces. Added buttons use their contribution key ("plugin:<plugin id>:<id>"). Order is top group first, then bottom, then hidden buttons.
 
 **Permission:** none · **Returns:** `RailItemInfo[]` · **Callers:** plugins, assistant · **Assistant modes:** Ask, Edit, Creator
 
@@ -3945,7 +3960,7 @@ No parameters.
 
 Customize the whole rail: move any button (built-in or added) between the top and bottom groups, reorder or hide it; reset: true restores the default rail.
 
-Item keys come from rail.list (built-ins: builtin:tree, builtin:browser, builtin:graph, builtin:today, builtin:plugins, builtin:settings, builtin:workspaces; a short id like "graph" or your own button id also works). Settings (builtin:settings) can be moved but never hidden, so the user can always get back. Changes merge with the current layout; reset: true starts over. Plugins write their own layer (applies while they run, under the user's own layout); the assistant writes its chat layer, or the user's settings with layer: "base".
+Item keys come from rail.list (built-ins: builtin:tree, builtin:browser, builtin:graph, builtin:today, builtin:terminal, builtin:plugins, builtin:settings, builtin:workspaces; a short id like "graph" or your own button id also works). Settings (builtin:settings) can be moved but never hidden, so the user can always get back. Changes merge with the current layout; reset: true starts over. Plugins write their own layer (applies while they run, under the user's own layout); the assistant writes its chat layer, or the user's settings with layer: "base".
 
 **Permission:** `ui.rail` · **Returns:** `RailLayoutInfo` · **Callers:** plugins, assistant · **Assistant modes:** Creator
 

@@ -69,7 +69,22 @@ Work and answer are kept apart:
 
 Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, where the assistant can make, unpack and convert files without touching your notes or anything else on your computer. It is deleted with the chat. Files you attach to a message are copied into `uploads/` there, so "unzip the file I attached" or "turn this CSV into JSON" works directly.
 
-**Commands.** `sandbox.run({ command, stdin? })` runs a command line in the sandbox, and `sandbox.write({ path, content, encoding? })` writes a file (text, or base64 for binary). The commands are built into Noteral, not your system shell: no program on your computer is started, and a path can never leave the folder (absolute paths, `..`, and links that point outside are refused, and archives can't unpack outside it). They work the same on Linux, macOS and Windows:
+**Commands.** `sandbox.run({ command, stdin?, shell?, timeout? })` runs a command line with the chat's folder as its working directory, and `sandbox.write({ path, content, encoding? })` writes a file (text, or base64 for binary). `sandbox.run` has two shells:
+
+- **System** (`shell: "system"`, the default when your computer has a shell): your real shell — `$SHELL` (bash, zsh, dash…) or `/bin/sh -c` on Linux and macOS, PowerShell (or `cmd` when it is missing) on Windows. Every program you have installed works, and the network is on, so the assistant can `curl` or `wget` files, `git clone` a repository, or install packages *into the folder*: `python3 -m venv .venv && .venv/bin/pip install pandas`, `pip install --target lib …`, `npm install …`, a downloaded binary in `bin/`. The command runs non-interactively (no terminal, no prompts), its output streams into the reply while it runs, and it stops after 10 minutes unless the assistant sets `timeout` (up to an hour). **Stop** ends it and everything it started.
+- **Built-in** (`shell: "builtin"`): commands built into Noteral. No program on your computer is started, there is no network, and a path can never leave the folder (absolute paths, `..`, and links that point outside are refused, and archives can't unpack outside it). They work the same on every system and need no approval, so the assistant uses them for quick looks at files.
+
+**How the system shell is held to the folder.** `HOME`, `TMPDIR` and the package-manager caches (pip, npm, yarn, Go, Cargo…) point inside the folder (in `.home/` and `.tmp/`, which the file viewer doesn't list). Environment variables that look like tokens, keys or passwords, your provider API keys, the SSH agent and session buses are not passed on. Beyond that it depends on the system:
+
+| System | Confinement |
+| --- | --- |
+| Linux with [bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`) installed | The command sees the whole system read-only, with your home folder, mounted drives (`/media`, `/mnt`), Noteral's data folder and any workspace folders hidden, and `/tmp` empty. Only the chat's folder can be written. Programs in `~/.local/bin`, `~/.cargo/bin`, `~/go/bin` and similar stay usable (read-only). `sudo` and system-wide installs fail. |
+| macOS | `sandbox-exec` with a profile to the same effect: writes only inside the chat's folder, your home folder and Noteral's data unreadable. |
+| Linux without bubblewrap, Windows, others | **Not confined.** The command runs with your user account's full access to files; only the working directory and the environment point at the folder. The approval card says so in red. |
+
+**Approval.** Before each system command, the reply shows a card with the command, the folder it runs in and the confinement line, with **Run**, **Always in this chat** and **Decline** (Esc). *Settings → Assistant → Behaviour → Commands on your computer* picks *Ask before each command* (the default), *Run without asking*, or *Built-in commands only* (the assistant isn't offered the system shell at all). Built-in commands and `sandbox.write` never ask.
+
+The built-in commands:
 
 - Files: `ls`, `tree`, `find`, `stat`, `du`, `file`, `mkdir`, `touch`, `cp`, `mv`, `rm`, `rmdir`, `cd`, `pwd`
 - Text: `cat`, `read` (line ranges), `head`, `tail`, `wc`, `grep`, `sort`, `uniq`, `cut`, `tr`, `replace`, `diff`, `echo`, `seq`, `write`, `append`, `tee`
@@ -77,9 +92,9 @@ Every chat has its own sandbox folder, `<data folder>/ai/sandboxes/<chat id>/`, 
 - Data: `csv2json`, `json2csv`, `json` (pretty-print or pick a path), `base64`, `xxd`, `sha256sum`, `md5sum`
 - `help` lists them all with their options.
 
-Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work. Output is capped at 48 KB per command, and a command stops after two minutes. A single file can be up to 100 MB, and a chat can hold up to 10,000 files and folders; there is no limit on the folder's total size. When a limit is hit, the error says which one, so the assistant can clean up and continue.
+Pipes (`|`), `&&`, `||`, `;`, redirection (`>`, `>>`, `<`), quotes and globs (`*.csv`) work, and a built-in command stops after two minutes. Output is capped at 48 KB per command on either shell (the start and the end are kept). A single file can be up to 100 MB, and a chat can hold up to 10,000 files and folders for the built-in commands; there is no limit on the folder's total size. When a limit is hit, the error says which one, so the assistant can clean up and continue.
 
-Sandbox tools are offered in every mode and need no approval, since they can only touch this chat's folder. They appear in the reply's timeline as terminal steps with the command and its output.
+Sandbox tools are offered in every mode. They appear in the reply's timeline as terminal steps with the command and its output; system commands carry a *system* tag, and the files a command added, changed or removed are listed under it.
 
 **Handing files over.** `assistant.showFiles` takes either inline files (`{ name, content, encoding, mimeType, description }`, up to 8 MB each) or sandbox paths (`{ path, description }`, any size within the limits; a folder is handed over as a zip). Up to 10 files per call.
 
